@@ -1,0 +1,723 @@
+import { beforeAll, afterAll, describe, test, expect } from "bun:test";
+import { MongoMemoryReplSet } from "mongodb-memory-server";
+process.env.NODE_ENV = "test";
+process.env.JWT_SECRET = "integration-test-secret-longer-than-32-characters";
+let repl: MongoMemoryReplSet,
+  server: any,
+  base: string,
+  db: typeof import("../config/database"),
+  core: typeof import("../utils/date") &
+    typeof import("../services/membership.service"),
+  payments: typeof import("../services/payments.service"),
+  notes: typeof import("../services/notifications.service"),
+  authModule: typeof import("../services/token.service");
+let gym: any,
+  other: any,
+  owner: any,
+  cashier: any,
+  trainer: any,
+  member: any,
+  unassigned: any,
+  admin: any,
+  plan: any,
+  dest: any,
+  bank: any;
+const tokens: Record<string, string> = {};
+const password = "IntegrationPassword123!";
+async function request(
+  path: string,
+  role?: string,
+  method = "GET",
+  body?: unknown,
+  headers: Record<string, string> = {},
+) {
+  const r = await fetch(base + "/api/v1" + path, {
+    method,
+    headers: {
+      ...(role ? { Authorization: `Bearer ${tokens[role]}` } : {}),
+      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...headers,
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await r.text();
+  return {
+    status: r.status,
+    body: text ? JSON.parse(text) : null,
+    headers: r.headers,
+  };
+}
+beforeAll(async () => {
+  repl = await MongoMemoryReplSet.create({
+    replSet: { count: 1 },
+    binary: { version: "8.0.17" },
+  });
+  process.env.MONGODB_URI = repl.getUri();
+  db = await import("../config/database");
+  core = {
+    ...(await import("../utils/date")),
+    ...(await import("../services/membership.service")),
+  };
+  payments = await import("../services/payments.service");
+  notes = await import("../services/notifications.service");
+  authModule = await import("../services/token.service");
+  await db.connect(repl.getUri());
+  if (process.env.DEBUG_TEST_DB === "1")
+    db.mongoose.set("debug", (collection: string, method: string) =>
+      console.log(collection, method),
+    );
+  const { app } = await import("../api/app");
+  server = app.listen(0);
+  await new Promise<void>((resolve) => server.on("listening", resolve));
+  base = `http://127.0.0.1:${server.address().port}`;
+  gym = await db.Gym.create({ name: "Alpha", slug: "alpha", published: true });
+  other = await db.Gym.create({ name: "Beta", slug: "beta", published: true });
+  for (const name of [
+    "owner",
+    "cashier",
+    "trainer",
+    "member",
+    "unassigned",
+    "admin",
+  ]) {
+    const u = await db.User.create({
+      login: `${name}@example.com`,
+      displayName: name,
+      passwordHash: await Bun.password.hash(password),
+      platformRole: name === "admin" ? "SUPER_ADMIN" : "USER",
+    });
+    const role = name === "unassigned" ? "MEMBER" : name.toUpperCase();
+    const gu =
+      name === "admin"
+        ? null
+        : await db.GymUser.create({
+            gymId: gym._id,
+            userId: u._id,
+            roles: [role],
+            memberNumber: role === "MEMBER" ? name : undefined,
+          });
+    const login = await request("/auth/login", undefined, "POST", {
+      login: u.login,
+      password,
+    });
+    expect(login.status).toBe(200);
+    tokens[name] = login.body.accessToken;
+    if (name === "owner") owner = { u, gu };
+    if (name === "cashier") cashier = { u, gu };
+    if (name === "trainer") trainer = { u, gu };
+    if (name === "member") member = { u, gu };
+    if (name === "unassigned") unassigned = { u, gu };
+    if (name === "admin") admin = { u };
+  }
+  plan = await db.MembershipPlan.create({
+    gymId: gym._id,
+    name: "Monthly",
+    priceMinor: 50000,
+    currency: "ETB",
+    durationUnit: "MONTH",
+    durationCount: 1,
+    visibility: "PUBLIC",
+  });
+  dest = await db.PaymentDestination.create({
+    gymId: gym._id,
+    type: "CASH",
+    label: "Front desk",
+  });
+  bank = await db.PaymentDestination.create({
+    gymId: gym._id,
+    type: "BANK_ACCOUNT",
+    label: "Bank",
+    bankName: "Example",
+    maskedReference: "****1234",
+  });
+  await db.TrainerMemberAssignment.create({
+    gymId: gym._id,
+    trainerGymUserId: trainer.gu._id,
+    memberGymUserId: member.gu._id,
+    assignedBy: owner.u._id,
+  });
+}, 1800000);
+afterAll(async () => {
+  if (server) await new Promise<void>((r) => server.close(() => r()));
+  if (db) await db.mongoose.disconnect();
+  if (repl) await repl.stop();
+});
+const payload = () => ({
+  memberGymUserId: String(member.gu._id),
+  planId: String(plan._id),
+  destinationId: String(dest._id),
+  amountMinor: 50000,
+});
+describe("tenant isolation and response boundaries", () => {
+  test("base URL and health probes respond without authentication", async () => {
+    const discovery = await fetch(base + "/");
+    expect(discovery.status).toBe(200);
+    expect(((await discovery.json()) as { apiBase: string }).apiBase).toBe(
+      "/api/v1",
+    );
+    for (const path of ["/health/live", "/health/ready"]) {
+      expect((await fetch(base + path)).status).toBe(200);
+    }
+  });
+  test("each gym role is denied in another gym", async () => {
+    for (const role of ["owner", "cashier", "trainer", "member"])
+      expect((await request(`/gyms/${other._id}/theme`, role)).status).toBe(
+        403,
+      );
+  });
+  test("cashier cannot see ledger, reports, or create cashiers", async () => {
+    for (const path of ["payments", "reports/expiry", "reports/attendance"])
+      expect(
+        (await request(`/gyms/${gym._id}/${path}`, "cashier")).status,
+      ).toBe(403);
+    expect(
+      (
+        await request(`/gyms/${gym._id}/cashiers`, "cashier", "POST", {
+          login: "evil@example.com",
+        })
+      ).status,
+    ).toBe(403);
+  });
+  test("trainer sees only assigned members including cursor requests", async () => {
+    const r = await request(`/gyms/${gym._id}/members`, "trainer");
+    expect(r.body.items.map((x: any) => x.id)).toEqual([String(member.gu._id)]);
+    expect(
+      (
+        await request(
+          `/gyms/${gym._id}/members/${unassigned.gu._id}`,
+          "trainer",
+        )
+      ).status,
+    ).toBe(403);
+  });
+  test("member cannot read another member records", async () => {
+    expect(
+      (
+        await request(
+          `/gyms/${gym._id}/membership-terms?memberGymUserId=${unassigned.gu._id}`,
+          "member",
+        )
+      ).status,
+    ).toBe(403);
+  });
+  test("public directory excludes bank, account and token data", async () => {
+    const r = await request(`/gyms/${gym._id}/public`);
+    expect(r.status).toBe(200);
+    for (const secret of [
+      "passwordHash",
+      "maskedReference",
+      "login",
+      "tokenHash",
+      "storageKey",
+    ])
+      expect(JSON.stringify(r.body)).not.toContain(secret);
+  });
+  test("role revocation immediately rejects existing access token", async () => {
+    await db.GymUser.updateOne(
+      { _id: cashier.gu._id },
+      { $set: { status: "INACTIVE" } },
+    );
+    expect((await request(`/gyms/${gym._id}/theme`, "cashier")).status).toBe(
+      403,
+    );
+    await db.GymUser.updateOne(
+      { _id: cashier.gu._id },
+      { $set: { status: "ACTIVE" } },
+    );
+  });
+  test("last active super admin cannot be disabled or demoted", async () => {
+    expect(
+      (
+        await request(`/admin/users/${admin.u._id}`, "admin", "PATCH", {
+          status: "INACTIVE",
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await request(`/admin/users/${admin.u._id}`, "admin", "PATCH", {
+          platformRole: "USER",
+        })
+      ).status,
+    ).toBe(409);
+  });
+  test("invitation requires matching identity and is single use", async () => {
+    const inv = await request(`/gyms/${other._id}/members`, "owner", "POST", {
+      login: member.u.login,
+    });
+    expect(inv.status).toBe(403);
+    const invite = await request(`/gyms/${gym._id}/members`, "owner", "POST", {
+      login: member.u.login,
+    });
+    expect(invite.status).toBe(202);
+    const b = {
+      token: invite.body.invitationToken,
+      login: member.u.login,
+      password,
+    };
+    expect(
+      (
+        await request("/auth/invitations/redeem", undefined, "POST", {
+          ...b,
+          password: "incorrect-password",
+        })
+      ).status,
+    ).toBe(401);
+    expect(
+      (await request("/auth/invitations/redeem", undefined, "POST", b)).status,
+    ).toBe(200);
+    expect(
+      (await request("/auth/invitations/redeem", undefined, "POST", b)).status,
+    ).toBe(400);
+  });
+  test("refresh rotates and rejects reused cookie", async () => {
+    const login = await request("/auth/login", undefined, "POST", {
+      login: member.u.login,
+      password,
+    });
+    const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
+    const headers = { Cookie: cookie, "X-CSRF-Protection": "1" };
+    expect(
+      (await request("/auth/refresh", undefined, "POST", undefined, headers))
+        .status,
+    ).toBe(200);
+    expect(
+      (await request("/auth/refresh", undefined, "POST", undefined, headers))
+        .status,
+    ).toBe(401);
+  });
+});
+describe("ledger and expiry", () => {
+  test("bank proof is mandatory and failed transaction creates no term", async () => {
+    const before = await db.MembershipTerm.countDocuments();
+    const r = await request(
+      `/gyms/${gym._id}/payments`,
+      "cashier",
+      "POST",
+      { ...payload(), destinationId: String(bank._id) },
+      { "Idempotency-Key": "bank-no-proof" },
+    );
+    expect(r.status).toBe(400);
+    expect(
+      await db.Payment.countDocuments({ idempotencyKey: "bank-no-proof" }),
+    ).toBe(0);
+    expect(await db.MembershipTerm.countDocuments()).toBe(before);
+  });
+  test("idempotent payment replay and detail conflict", async () => {
+    const a = await payments.recordPayment(gym, owner.u, payload(), "first");
+    const b = await payments.recordPayment(gym, owner.u, payload(), "first");
+    expect(String(a._id)).toBe(String(b._id));
+    const conflict = await request(
+      `/gyms/${gym._id}/payments`,
+      "owner",
+      "POST",
+      { ...payload(), amountMinor: 1 },
+      { "Idempotency-Key": "first" },
+    );
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.error).toBe("IDEMPOTENCY_CONFLICT");
+  });
+  test("concurrent renewals are consecutive", async () => {
+    await Promise.all([
+      payments.recordPayment(gym, owner.u, payload(), "parallel-a"),
+      payments.recordPayment(gym, owner.u, payload(), "parallel-b"),
+    ]);
+    const terms = await db.MembershipTerm.find({
+      gymId: gym._id,
+      memberGymUserId: member.gu._id,
+    }).sort({ startAt: 1 });
+    expect(terms.length).toBe(3);
+    expect(+terms[1]!.startAt).toBe(+terms[0]!.endAt);
+    expect(+terms[2]!.startAt).toBe(+terms[1]!.endAt);
+  });
+  test("void refuses dependent term and cancels final term", async () => {
+    const first = await db.Payment.findOne({ idempotencyKey: "first" });
+    const conflict = await request(
+      `/gyms/${gym._id}/payments/${first!._id}/void`,
+      "owner",
+      "POST",
+      { reason: "Mistake" },
+    );
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.error).toBe("DEPENDENT_RENEWAL");
+    const last = await db.MembershipTerm.findOne({
+      memberGymUserId: member.gu._id,
+    }).sort({ endAt: -1 });
+    const p = await payments.voidPayment(
+      gym,
+      owner.u,
+      String(last!.sourcePaymentId),
+      "Mistake",
+    );
+    expect(p.status).toBe("VOID");
+    expect(
+      (await db.MembershipTerm.findById(last!._id))!.canceledAt,
+    ).toBeTruthy();
+  });
+  test("month end clamps and dates use gym timezone", () => {
+    expect(
+      core
+        .addDuration(
+          new Date("2026-01-31T09:00:00Z"),
+          "MONTH",
+          1,
+          "Africa/Addis_Ababa",
+        )
+        .toISOString(),
+    ).toBe("2026-02-28T09:00:00.000Z");
+    expect(
+      core.localDate(new Date("2026-01-01T22:00:00Z"), "Africa/Addis_Ababa"),
+    ).toBe("2026-01-02");
+  });
+  test("exclusive expiry, contiguous renewal and reminder dedupe", async () => {
+    const now = new Date();
+    const end = new Date(+now + 86400000);
+    const future = new Date(+now + 30 * 86400000);
+    const term = await db.MembershipTerm.create({
+      gymId: gym._id,
+      memberGymUserId: unassigned.gu._id,
+      planId: plan._id,
+      planSnapshot: {},
+      startAt: new Date(+now - 86400000),
+      endAt: end,
+      sourcePaymentId: new db.mongoose.Types.ObjectId(),
+    });
+    expect(
+      (await core.membershipState(gym, unassigned.gu._id, end)).active,
+    ).toBe(false);
+    const renewal = await db.MembershipTerm.create({
+      gymId: gym._id,
+      memberGymUserId: unassigned.gu._id,
+      planId: plan._id,
+      planSnapshot: {},
+      startAt: end,
+      endAt: future,
+      sourcePaymentId: new db.mongoose.Types.ObjectId(),
+    });
+    expect(
+      (await core.membershipState(gym, unassigned.gu._id, now)).status,
+    ).toBe("ACTIVE");
+    expect(await notes.expiryReminders(now)).toBe(0);
+    await db.MembershipTerm.updateOne(
+      { _id: renewal._id },
+      { $set: { canceledAt: now } },
+    );
+    expect(await notes.expiryReminders(now)).toBe(1);
+    expect(await notes.expiryReminders(now)).toBe(0);
+    await db.MembershipTerm.updateOne(
+      { _id: term._id },
+      { $set: { canceledAt: now } },
+    );
+  });
+});
+describe("attendance, proof and notifications", () => {
+  test("QR checks forgery, gym, expiry and duplicate scans", async () => {
+    const qr = await request(`/me/gyms/${gym._id}/qr`, "member", "POST", {
+      subjectType: "MEMBER",
+    });
+    expect(qr.status).toBe(200);
+    const path = `/gyms/${gym._id}/attendance`;
+    const a = await request(path, "cashier", "POST", {
+      qrToken: qr.body.token,
+    });
+    const b = await request(path, "cashier", "POST", {
+      qrToken: qr.body.token,
+    });
+    expect(a.status).toBe(200);
+    expect(a.body._id).toBe(b.body._id);
+    expect(
+      (await request(path, "cashier", "POST", { qrToken: qr.body.token + "x" }))
+        .status,
+    ).toBe(401);
+    const expired = await authModule.signed(
+      {
+        sub: String(member.gu._id),
+        gymId: String(gym._id),
+        subjectType: "MEMBER",
+      },
+      "attendance",
+      -10,
+    );
+    expect(
+      (await request(path, "cashier", "POST", { qrToken: expired })).status,
+    ).toBe(401);
+    const wrong = await authModule.signed(
+      {
+        sub: String(member.gu._id),
+        gymId: String(other._id),
+        subjectType: "MEMBER",
+      },
+      "attendance",
+      120,
+    );
+    expect(
+      (await request(path, "cashier", "POST", { qrToken: wrong })).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(path, "cashier", "POST", {
+          subjectGymUserId: String(unassigned.gu._id),
+          subjectType: "MEMBER",
+        })
+      ).status,
+    ).toBe(403);
+  });
+  test("trainer daily cap is atomic and audience is assignment restricted", async () => {
+    const send = () =>
+      notes.sendMessage(gym, trainer.gu, trainer.u, {
+        title: "Training",
+        body: "See you soon",
+      });
+    const results = await Promise.allSettled([send(), send()]);
+    expect(results.filter((r) => r.status === "fulfilled").length).toBe(1);
+    const n = await db.Notification.findOne({ type: "TRAINER_MESSAGE" });
+    const recipients = await db.NotificationRecipient.find({
+      notificationId: n!._id,
+    });
+    expect(recipients.map((r) => String(r.userId))).toEqual([
+      String(member.u._id),
+    ]);
+    expect(
+      await db.TrainerDailySend.countDocuments({
+        gymId: gym._id,
+        localDate: core.localDate(new Date(), gym.timezone),
+      }),
+    ).toBe(1);
+  });
+  test("private receipt access is gym and role restricted", async () => {
+    const asset = await db.MediaAsset.create({
+      gymId: other._id,
+      category: "PROOF",
+      storageKey: "fake",
+      contentType: "image/png",
+      size: 100,
+      uploader: cashier.u._id,
+    });
+    expect(
+      (await request(`/gyms/${gym._id}/media/${asset._id}`, "owner")).status,
+    ).toBe(404);
+    expect(
+      (await request(`/gyms/${other._id}/media/${asset._id}`, "cashier"))
+        .status,
+    ).toBe(403);
+    const local = await db.MediaAsset.create({
+      gymId: gym._id,
+      category: "PROOF",
+      storageKey: "fake",
+      contentType: "image/png",
+      size: 100,
+      uploader: owner.u._id,
+    });
+    for (const role of ["cashier", "trainer", "member"])
+      expect(
+        (await request(`/gyms/${gym._id}/media/${local._id}`, role)).status,
+      ).toBe(403);
+  });
+  test("invalid Mongo IDs are boundary validation errors", async () => {
+    expect((await request("/gyms/not-an-id/theme", "owner")).status).toBe(400);
+  });
+  test("new-account invitation is bound to its intended login", async () => {
+    const invite = await request(
+      `/gyms/${gym._id}/members`,
+      "cashier",
+      "POST",
+      { login: "new-invite@example.com" },
+    );
+    expect(invite.status).toBe(202);
+    const body = {
+      token: invite.body.invitationToken,
+      login: "new-invite@example.com",
+      password,
+      displayName: "New invite",
+    };
+    expect(
+      (
+        await request("/auth/invitations/redeem", undefined, "POST", {
+          ...body,
+          login: "wrong@example.com",
+        })
+      ).status,
+    ).toBe(400);
+    const redeemed = await request(
+      "/auth/invitations/redeem",
+      undefined,
+      "POST",
+      body,
+    );
+    expect(redeemed.status).toBe(200);
+    const linked = await db.GymUser.findOne({
+      gymId: gym._id,
+      userId: redeemed.body.user.id,
+    });
+    expect(linked!.roles).toEqual(["MEMBER"]);
+    expect(linked!.memberNumber).toBeTruthy();
+  });
+  test("member invitations cannot reactivate revoked staff privileges", async () => {
+    await db.GymUser.updateOne(
+      { _id: trainer.gu._id },
+      { $set: { status: "INACTIVE" } },
+    );
+    try {
+      const invite = await request(
+        `/gyms/${gym._id}/members`,
+        "cashier",
+        "POST",
+        { login: trainer.u.login },
+      );
+      const redeemed = await request(
+        "/auth/invitations/redeem",
+        undefined,
+        "POST",
+        {
+          token: invite.body.invitationToken,
+          login: trainer.u.login,
+          password,
+        },
+      );
+      expect(redeemed.status).toBe(409);
+      expect((await db.GymUser.findById(trainer.gu._id))!.status).toBe(
+        "INACTIVE",
+      );
+    } finally {
+      await db.GymUser.updateOne(
+        { _id: trainer.gu._id },
+        { $set: { status: "ACTIVE" } },
+      );
+    }
+  });
+  test("proof upload, bank payment and authorized binary read work together", async () => {
+    const png = Buffer.from("89504e470d0a1a0a0000000000000000", "hex");
+    const upload = await fetch(
+      `${base}/api/v1/gyms/${gym._id}/media?category=PROOF`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${tokens.cashier}`,
+          "Content-Type": "image/png",
+        },
+        body: png,
+      },
+    );
+    expect(upload.status).toBe(201);
+    const asset = (await upload.json()) as any;
+    expect(asset.storageKey).toBeUndefined();
+    const payment = await request(
+      `/gyms/${gym._id}/payments`,
+      "cashier",
+      "POST",
+      {
+        ...payload(),
+        destinationId: String(bank._id),
+        proofAssetId: asset._id,
+      },
+      { "Idempotency-Key": "bank-with-proof" },
+    );
+    expect(payment.status).toBe(201);
+    const read = await fetch(
+      `${base}/api/v1/gyms/${gym._id}/media/${asset._id}`,
+      { headers: { Authorization: `Bearer ${tokens.cashier}` } },
+    );
+    expect(read.status).toBe(200);
+    expect(Buffer.from(await read.arrayBuffer())).toEqual(png);
+    expect(
+      (
+        await request(
+          `/gyms/${gym._id}/media/${asset._id}/publish`,
+          "owner",
+          "POST",
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (await request(`/gyms/${gym._id}/media/${asset._id}/public`)).status,
+    ).toBe(404);
+    const stored = await db.MediaAsset.findById(asset._id);
+    const { storage } = await import("../services/storage.service");
+    await storage.remove(stored!.storageKey);
+  });
+  test("cross-gym section assignments and invalid attendance subjects are denied", async () => {
+    const section = await db.Section.create({
+      gymId: other._id,
+      name: "Other gym",
+    });
+    expect(
+      (
+        await request(`/gyms/${gym._id}/assignments`, "owner", "POST", {
+          trainerGymUserId: String(trainer.gu._id),
+          sectionId: String(section._id),
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await request(`/gyms/${gym._id}/attendance`, "cashier", "POST", {
+          subjectGymUserId: String(owner.gu._id),
+          subjectType: "TRAINER",
+        })
+      ).status,
+    ).toBe(404);
+    await db.User.updateOne(
+      { _id: trainer.u._id },
+      { $set: { status: "INACTIVE" } },
+    );
+    try {
+      expect(
+        (
+          await request(`/gyms/${gym._id}/attendance`, "cashier", "POST", {
+            subjectGymUserId: String(trainer.gu._id),
+            subjectType: "TRAINER",
+          })
+        ).status,
+      ).toBe(403);
+    } finally {
+      await db.User.updateOne(
+        { _id: trainer.u._id },
+        { $set: { status: "ACTIVE" } },
+      );
+    }
+  });
+  test("trainer schedules are assigned and inactive members cannot access sessions", async () => {
+    const fields = {
+      gymId: gym._id,
+      title: "Training",
+      startsAt: new Date(),
+      endsAt: new Date(Date.now() + 3600000),
+      status: "PUBLISHED",
+    };
+    const own = await db.ExerciseSession.create({
+      ...fields,
+      trainerGymUserIds: [trainer.gu._id],
+    });
+    await db.ExerciseSession.create({ ...fields, trainerGymUserIds: [] });
+    const schedule = await request(`/gyms/${gym._id}/sessions`, "trainer");
+    expect(schedule.body.items.map((x: any) => x._id)).toEqual([
+      String(own._id),
+    ]);
+    expect(
+      (await request(`/gyms/${gym._id}/sessions`, "unassigned")).status,
+    ).toBe(403);
+    expect((await request(`/gyms/${gym._id}/sessions`, "member")).status).toBe(
+      200,
+    );
+  });
+  test("concurrent administrator deactivations leave one active super admin", async () => {
+    const second = await db.User.create({
+      login: "second-admin@example.com",
+      displayName: "Second admin",
+      passwordHash: await Bun.password.hash(password),
+      platformRole: "SUPER_ADMIN",
+    });
+    const { updateUser } = await import("../services/platform.service");
+    const results = await Promise.allSettled([
+      updateUser(admin.u, String(admin.u._id), { status: "INACTIVE" }),
+      updateUser(admin.u, String(second._id), { status: "INACTIVE" }),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled").length).toBe(1);
+    expect(
+      await db.User.countDocuments({
+        platformRole: "SUPER_ADMIN",
+        status: "ACTIVE",
+      }),
+    ).toBe(1);
+  });
+});

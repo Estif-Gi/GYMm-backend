@@ -1,0 +1,22 @@
+{
+  "watch": [
+    "api",
+    "config",
+    "constants",
+    "controllers",
+    "middleware",
+    "model",
+    "routes",
+    "serializers",
+    "services",
+    "utils",
+    "validators",
+    "types"
+  ],
+  "ext": "ts,json",
+  "ignore": ["node_modules", "storage", "tests", "docs"],
+  "exec": "bun --env-file=.env api/server.ts",
+  "signal": "SIGTERM",
+  "delay": "300",
+  "env": {}
+}

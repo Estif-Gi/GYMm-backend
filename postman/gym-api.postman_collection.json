@@ -1,0 +1,2614 @@
+{
+  "info": {
+    "name": "Multi-gym MVP API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Set baseUrl, login and password. Login captures accessToken and cookies. Set gymId/memberGymUserId/trainerGymUserId from responses. Keep idempotencyKey unchanged for retries; change for a new payment. Binary uploads require selecting a local image. Requests include CSRF protection header."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "login",
+      "value": "admin@example.com",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "gymId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "recordId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "ownerUserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "memberGymUserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "trainerGymUserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "planId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "destinationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "proofAssetId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "invitationToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "qrToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idempotencyKey",
+      "value": "payment-001",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "auth",
+      "item": [
+        {
+          "name": "POST /auth/signup",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/signup",
+            "description": "Access: Public. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"member@example.com\",\n  \"displayName\": \"New member\",\n  \"password\": \"ChangeMeSecure123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.code < 300) { const b = pm.response.json(); if (b.accessToken) pm.collectionVariables.set(\"accessToken\", b.accessToken); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "description": "Access: Public. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{login}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.code < 300) { const b = pm.response.json(); if (b.accessToken) pm.collectionVariables.set(\"accessToken\", b.accessToken); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/refresh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/refresh",
+            "description": "Access: Refresh cookie. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.code < 300) { const b = pm.response.json(); if (b.accessToken) pm.collectionVariables.set(\"accessToken\", b.accessToken); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/logout",
+            "description": "Access: Refresh cookie. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/invitations/redeem",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/invitations/redeem",
+            "description": "Access: Invitation token and matching account password. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{invitationToken}}\",\n  \"login\": \"{{login}}\",\n  \"password\": \"{{password}}\",\n  \"displayName\": \"Invited member\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.code < 300) { const b = pm.response.json(); if (b.accessToken) pm.collectionVariables.set(\"accessToken\", b.accessToken); }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "me",
+      "item": [
+        {
+          "name": "GET /me",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me",
+            "description": "Access: Authenticated. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /me",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me",
+            "description": "Access: Authenticated. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"Updated name\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /me/gyms",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me/gyms",
+            "description": "Access: Authenticated. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /me/gyms/{gymId}/bootstrap",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me/gyms/{{gymId}}/bootstrap",
+            "description": "Access: Own gym link, including historical records. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /me/gyms/{gymId}/membership-terms",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me/gyms/{{gymId}}/membership-terms",
+            "description": "Access: Own gym link, including historical records. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /me/gyms/{gymId}/attendance",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me/gyms/{{gymId}}/attendance",
+            "description": "Access: Own gym link, including historical records. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /me/gyms/{gymId}/qr",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me/gyms/{{gymId}}/qr",
+            "description": "Access: Active MEMBER or TRAINER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subjectType\": \"MEMBER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"qrToken\", pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /me/notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me/notifications",
+            "description": "Access: Authenticated. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /me/notifications/{id}/read",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me/notifications/{{recordId}}/read",
+            "description": "Access: Recipient. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /me/push-subscriptions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me/push-subscriptions",
+            "description": "Access: Authenticated. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"endpoint\": \"https://fcm.googleapis.com/fcm/send/REPLACE\",\n  \"keys\": {\n    \"p256dh\": \"REPLACE_FROM_BROWSER\",\n    \"auth\": \"REPLACE_FROM_BROWSER\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /me/push-subscriptions/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me/push-subscriptions/{{recordId}}",
+            "description": "Access: Subscription owner. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "gyms",
+      "item": [
+        {
+          "name": "GET /gyms",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms",
+            "description": "Access: Public. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/public",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/public",
+            "description": "Access: Public. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/catalog/public",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/catalog/public",
+            "description": "Access: Public. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/media/{id}/public",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/media/{{recordId}}/public",
+            "description": "Access: Public, published catalog asset. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /gyms/{gymId}/profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/profile",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated gym\",\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/theme",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/theme",
+            "description": "Access: Active gym role. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /gyms/{gymId}/theme",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/theme",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"primary\": \"#16324F\",\n  \"secondary\": \"#547AA5\",\n  \"accent\": \"#FFB000\",\n  \"background\": \"#FFFFFF\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/members",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/members",
+            "description": "Access: OWNER, CASHIER, assigned TRAINER. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /gyms/{gymId}/members",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/members",
+            "description": "Access: OWNER or CASHIER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"member@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.code === 202) pm.collectionVariables.set(\"invitationToken\", pm.response.json().invitationToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /gyms/{gymId}/members/{id}",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/members/{{recordId}}",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"INACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/trainers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/trainers",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /gyms/{gymId}/trainers",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/trainers",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"trainer@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.code === 202) pm.collectionVariables.set(\"invitationToken\", pm.response.json().invitationToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /gyms/{gymId}/trainers/{id}",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/trainers/{{recordId}}",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"INACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/cashiers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/cashiers",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /gyms/{gymId}/cashiers",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/cashiers",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"cashier@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.code === 202) pm.collectionVariables.set(\"invitationToken\", pm.response.json().invitationToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /gyms/{gymId}/cashiers/{id}",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/cashiers/{{recordId}}",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"INACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/members/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/members/{{recordId}}",
+            "description": "Access: OWNER, CASHIER, assigned TRAINER, self MEMBER. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /gyms/{gymId}/trainer-profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/trainer-profile",
+            "description": "Access: TRAINER self. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"Coach\",\n  \"bio\": \"Strength trainer\",\n  \"specialties\": [\n    \"Strength\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /gyms/{gymId}/trainers/{id}/public-profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/trainers/{{recordId}}/public-profile",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trainerProfile\": {\n    \"displayName\": \"Coach\",\n    \"specialties\": [\n      \"Strength\"\n    ]\n  },\n  \"trainerVisible\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/assignments",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/assignments",
+            "description": "Access: OWNER or TRAINER self. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /gyms/{gymId}/assignments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/assignments",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trainerGymUserId\": \"{{trainerGymUserId}}\",\n  \"memberGymUserId\": \"{{memberGymUserId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /gyms/{gymId}/assignments/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/assignments/{{recordId}}?type=member",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/sections",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/sections",
+            "description": "Access: Active gym role. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /gyms/{gymId}/sections",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/sections",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Weight room\",\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /gyms/{gymId}/sections/{id}",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/sections/{{recordId}}",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Weight room\",\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/plans",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/plans",
+            "description": "Access: Active gym role. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /gyms/{gymId}/plans",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/plans",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Monthly\",\n  \"priceMinor\": 50000,\n  \"currency\": \"ETB\",\n  \"durationUnit\": \"MONTH\",\n  \"durationCount\": 1,\n  \"visibility\": \"PUBLIC\",\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.code === 201) { const b = pm.response.json(); pm.collectionVariables.set(\"planId\", b.id || b._id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /gyms/{gymId}/plans/{id}",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/plans/{{recordId}}",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Monthly\",\n  \"priceMinor\": 50000,\n  \"currency\": \"ETB\",\n  \"durationUnit\": \"MONTH\",\n  \"durationCount\": 1,\n  \"visibility\": \"PUBLIC\",\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/payment-destinations",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/payment-destinations",
+            "description": "Access: OWNER or CASHIER. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /gyms/{gymId}/payment-destinations",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/payment-destinations",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"CASH\",\n  \"label\": \"Front desk\",\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.code === 201) { const b = pm.response.json(); pm.collectionVariables.set(\"destinationId\", b.id || b._id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /gyms/{gymId}/payment-destinations/{id}",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/payment-destinations/{{recordId}}",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"CASH\",\n  \"label\": \"Front desk\",\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/sessions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/sessions",
+            "description": "Access: OWNER, CASHIER, assigned TRAINER, active MEMBER. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /gyms/{gymId}/sessions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/sessions",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Strength class\",\n  \"trainerGymUserIds\": [\n    \"{{trainerGymUserId}}\"\n  ],\n  \"startsAt\": \"2026-12-01T07:00:00Z\",\n  \"endsAt\": \"2026-12-01T08:00:00Z\",\n  \"status\": \"PUBLISHED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /gyms/{gymId}/sessions/{id}",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/sessions/{{recordId}}",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Strength class\",\n  \"trainerGymUserIds\": [\n    \"{{trainerGymUserId}}\"\n  ],\n  \"startsAt\": \"2026-12-01T07:00:00Z\",\n  \"endsAt\": \"2026-12-01T08:00:00Z\",\n  \"status\": \"PUBLISHED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/catalog",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/catalog",
+            "description": "Access: Active gym role. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /gyms/{gymId}/catalog",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/catalog",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Gym shirt\",\n  \"priceMinor\": 150000,\n  \"currency\": \"ETB\",\n  \"imageAssetIds\": [],\n  \"visibility\": \"PUBLIC\",\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /gyms/{gymId}/catalog/{id}",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/catalog/{{recordId}}",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Gym shirt\",\n  \"priceMinor\": 150000,\n  \"currency\": \"ETB\",\n  \"imageAssetIds\": [],\n  \"visibility\": \"PUBLIC\",\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/workouts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/workouts",
+            "description": "Access: OWNER or active MEMBER. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /gyms/{gymId}/workouts",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/workouts",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Beginner workout\",\n  \"steps\": [\n    {\n      \"instructions\": \"Warm up for five minutes\"\n    }\n  ],\n  \"visibility\": \"PUBLIC\",\n  \"status\": \"PUBLISHED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /gyms/{gymId}/workouts/{id}",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/workouts/{{recordId}}",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Beginner workout\",\n  \"steps\": [\n    {\n      \"instructions\": \"Warm up for five minutes\"\n    }\n  ],\n  \"visibility\": \"PUBLIC\",\n  \"status\": \"PUBLISHED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /gyms/{gymId}/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/payments",
+            "description": "Access: OWNER or CASHIER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberGymUserId\": \"{{memberGymUserId}}\",\n  \"planId\": \"{{planId}}\",\n  \"destinationId\": \"{{destinationId}}\",\n  \"amountMinor\": 50000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/payments",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/payments",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/payments/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/payments/{{recordId}}",
+            "description": "Access: OWNER or recording CASHIER. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /gyms/{gymId}/payments/{id}/void",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/payments/{{recordId}}/void",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Payment recorded in error\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/membership-terms",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/membership-terms?memberGymUserId={{memberGymUserId}}",
+            "description": "Access: OWNER, CASHIER, assigned TRAINER, self MEMBER. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/reports/payments",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/reports/payments?from=2026-01-01T00:00:00Z&to=2027-01-01T00:00:00Z",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/reports/expiry",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/reports/expiry",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/reports/attendance",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/reports/attendance",
+            "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /gyms/{gymId}/attendance",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/attendance",
+            "description": "Access: OWNER or CASHIER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subjectGymUserId\": \"{{memberGymUserId}}\",\n  \"subjectType\": \"MEMBER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/attendance",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/attendance",
+            "description": "Access: OWNER, CASHIER, assigned TRAINER, self MEMBER. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /gyms/{gymId}/notifications",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/notifications",
+            "description": "Access: OWNER or TRAINER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Gym announcement\",\n  \"body\": \"See you at training\",\n  \"memberGymUserIds\": [\n    \"{{memberGymUserId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /gyms/{gymId}/media",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "image/png"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/media?category=PROOF",
+            "description": "Access: OWNER or CASHIER (proof only). All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": ""
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.code === 201) { const b = pm.response.json(); pm.collectionVariables.set(\"proofAssetId\", b.id || b._id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /gyms/{gymId}/media/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/media/{{recordId}}",
+            "description": "Access: OWNER; own proof for CASHIER; published guide image for active MEMBER. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /gyms/{gymId}/media/{id}/publish",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/gyms/{{gymId}}/media/{{recordId}}/publish",
+            "description": "Access: OWNER, catalog only. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "admin",
+      "item": [
+        {
+          "name": "GET /admin/users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/users",
+            "description": "Access: SUPER_ADMIN. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /admin/users",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/users",
+            "description": "Access: SUPER_ADMIN. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"owner@example.com\",\n  \"displayName\": \"Gym owner\",\n  \"password\": \"ChangeMeSecure123!\",\n  \"platformRole\": \"USER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.code === 201) { const b = pm.response.json(); pm.collectionVariables.set(\"ownerUserId\", b.id || b._id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /admin/users/{id}",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/users/{{recordId}}",
+            "description": "Access: SUPER_ADMIN. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"INACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /admin/gyms",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/gyms",
+            "description": "Access: SUPER_ADMIN. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /admin/gyms",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/gyms",
+            "description": "Access: SUPER_ADMIN. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Example gym\",\n  \"slug\": \"example-gym\",\n  \"ownerUserId\": \"{{ownerUserId}}\",\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.code === 201) { const b = pm.response.json(); pm.collectionVariables.set(\"gymId\", b.id || b._id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /admin/gyms/{id}",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/gyms/{{recordId}}",
+            "description": "Access: SUPER_ADMIN. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /admin/gyms/{id}/owners",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/gyms/{{recordId}}/owners",
+            "description": "Access: SUPER_ADMIN. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{ownerUserId}}\",\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /admin/audit-events",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/audit-events",
+            "description": "Access: SUPER_ADMIN. All gym records are scoped to the route gym. List responses use ascending _id cursors."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
