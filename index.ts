@@ -1,6 +1,6 @@
 import express from "express";
 import { connect } from "./config/database";
-import { app as gymApp } from "./api/app";
+import { app as gymApp } from "./server/app";
 
 await connect();
 

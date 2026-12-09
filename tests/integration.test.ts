@@ -66,7 +66,7 @@ beforeAll(async () => {
     db.mongoose.set("debug", (collection: string, method: string) =>
       console.log(collection, method),
     );
-  const { app } = await import("../api/app");
+  const { app } = await import("../server/app");
   server = app.listen(0);
   await new Promise<void>((resolve) => server.on("listening", resolve));
   base = `http://127.0.0.1:${server.address().port}`;

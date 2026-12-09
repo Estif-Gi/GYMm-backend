@@ -1,6 +1,6 @@
 {
   "watch": [
-    "api",
+    "server",
     "config",
     "constants",
     "controllers",
@@ -15,7 +15,7 @@
   ],
   "ext": "ts,json",
   "ignore": ["node_modules", "storage", "tests", "docs"],
-  "exec": "bun --env-file=.env api/server.ts",
+  "exec": "bun --env-file=.env server/server.ts",
   "signal": "SIGTERM",
   "delay": "300",
   "env": {}
