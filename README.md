@@ -81,7 +81,7 @@ Optional Web Push requires VAPID settings. Browser subscriptions stay private an
 - `scripts/docs.ts`: regenerates OpenAPI and the Postman collection.
 - `tests/integration.test.ts`: replica-set integration tests.
 
-See `docs/architecture.md` for dependency boundaries and where to add a feature. The development and production entry point is `api/server.ts`; existing Bun commands and `nodemon.json` use the new layout.
+See `docs/architecture.md` for dependency boundaries and where to add a feature. The development and production entry point is `api/server.ts`; existing Bun commands and `nodemon.json` use the new layout. Vercel uses the root `index.ts` entry point, which initializes MongoDB and exports the Express app for serverless requests.
 
 Before production, connect your trusted invitation delivery channel, configure infrastructure backups and credentials, and apply your operational deployment policies. Historical ledgers and attendance are preserved; deactivation is used instead of deletion.
 
