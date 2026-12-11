@@ -7,7 +7,7 @@ import { GymUser } from "../model/gym-user.model";
 import { Gym } from "../model/gym.model";
 import { User } from "../model/user.model";
 import { audit } from "../services/audit.service";
-import { cookie, issue } from "../services/session.service";
+import { cookie, cookieOptions, issue } from "../services/session.service";
 import { assert } from "../utils/api-error";
 import { wrap } from "../utils/async-handler";
 import { loginSchema, profileSchema } from "../validators/common.validator";
@@ -88,7 +88,7 @@ export const logout = wrap(async (req, res) => {
       { tokenHash: hash(req.cookies.refresh) },
       { $set: { revokedAt: new Date() } },
     );
-  res.clearCookie("refresh", { path: "/api/v1/auth" }).status(204).end();
+  res.clearCookie("refresh", cookieOptions()).status(204).end();
 });
 export const redeemInvitation = wrap(async (req, res) => {
   const b = z

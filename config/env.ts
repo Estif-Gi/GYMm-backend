@@ -69,6 +69,8 @@ if (!Intl.supportedValuesOf("timeZone").includes(env.DEFAULT_TIMEZONE))
   throw new Error("Invalid default timezone");
 export const config = {
   ...env,
-  origins: env.ALLOWED_ORIGINS.split(",").map((x) => x.trim()),
+  origins: env.ALLOWED_ORIGINS.split(",")
+    .map((x) => x.trim().replace(/\/+$/, ""))
+    .filter(Boolean),
   secret: new TextEncoder().encode(env.JWT_SECRET),
 };

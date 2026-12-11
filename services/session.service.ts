@@ -4,12 +4,18 @@ import { userView } from "../serializers/index";
 import { token } from "./token.service";
 import { hash } from "./token.service";
 import { signed } from "./token.service";
+export function cookieOptions() {
+  const isProd = config.NODE_ENV === "production";
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? ("none" as const) : ("strict" as const),
+    path: "/api/v1/auth",
+  };
+}
 export function cookie(res: any, value: string) {
   res.cookie("refresh", value, {
-    httpOnly: true,
-    secure: config.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/api/v1/auth",
+    ...cookieOptions(),
     maxAge: 30 * 86400000,
   });
 }

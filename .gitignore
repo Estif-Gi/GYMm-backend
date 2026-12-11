@@ -4,3 +4,5 @@ storage/
 coverage/
 .cache/
 *.log
+
+.vercel

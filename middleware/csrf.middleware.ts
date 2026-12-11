@@ -7,7 +7,10 @@ export const csrfProtection: RequestHandler = (req, res, next) => {
       res.status(403).json({ error: "ORIGIN_DENIED" });
       return;
     }
-    if (req.get("sec-fetch-site") === "cross-site") {
+    if (
+      req.get("sec-fetch-site") === "cross-site" &&
+      (!origin || !config.origins.includes(origin))
+    ) {
       res.status(403).json({ error: "CSRF_DENIED" });
       return;
     }
