@@ -12,6 +12,7 @@ export const Gym = model(
     openingHours: mixed,
     published: { type: Boolean, default: false },
     active: { type: Boolean, default: true },
+    ownerPermissions: { type: mixed, default: () => ({}) },
     reminderLeadDays: { type: Number, default: 7 },
     theme: {
       type: mixed,

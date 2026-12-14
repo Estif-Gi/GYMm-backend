@@ -6,6 +6,7 @@ import * as db from "../model/index";
 import { clean } from "../serializers/index";
 import { membershipState } from "../services/membership.service";
 import { imageType, storage } from "../services/storage.service";
+import { optimizeImage } from "../services/image.service";
 import { assert } from "../utils/api-error";
 import { wrap } from "../utils/async-handler";
 import { oid } from "../validators/common.validator";
@@ -26,15 +27,16 @@ export const uploadMedia = wrap(async (req, res) => {
     400,
     "CONTENT_TYPE_MISMATCH",
   );
-  const key = randomUUID();
-  await storage.put(key, req.body, type);
+  const data = await optimizeImage(req.body);
+  const key = storage.newKey(randomUUID());
+  await storage.put(key, data, "image/webp");
   try {
     const asset = await db.MediaAsset.create({
       gymId,
       category,
       storageKey: key,
-      contentType: type,
-      size: req.body.length,
+      contentType: "image/webp",
+      size: data.length,
       uploader: req.actor._id,
       visibility: "PRIVATE",
       state: "READY",

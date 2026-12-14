@@ -116,7 +116,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"login\": \"member@example.com\",\n  \"displayName\": \"New member\",\n  \"password\": \"ChangeMeSecure123!\"\n}",
+              "raw": "{\n  \"login\": \"+254712345678\",\n  \"displayName\": \"New member\",\n  \"password\": \"ChangeMeSecure123!\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -859,7 +859,7 @@
             "description": "Access: OWNER or CASHIER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"login\": \"member@example.com\"\n}",
+              "raw": "{\n  \"login\": \"+254712345678\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

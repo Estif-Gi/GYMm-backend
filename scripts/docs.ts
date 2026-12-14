@@ -5,6 +5,7 @@ process.env.JWT_SECRET ??= "documentation-generation-only-secret-key";
 const s = await import("../validators/index");
 const c = await import("../validators/common.validator");
 const { paymentSchema } = await import("../validators/payments.validator");
+const { ownerPermissionsSchema } = await import("../services/owner-permissions.service");
 const { attendanceSchema } = await import("../validators/attendance.validator");
 const { notificationSchema } =
   await import("../validators/notifications.validator");
@@ -28,8 +29,8 @@ const account = c.profileSchema.extend({
   login: c.loginSchema,
   password: z.string().min(12).max(128),
 });
-add("post", "/auth/signup", "Public", account, {
-  login: "member@example.com",
+add("post", "/auth/signup", "Public", account.extend({login: c.phoneSchema}), {
+  login: "+254712345678",
   displayName: "New member",
   password: "ChangeMeSecure123!",
 });
@@ -125,8 +126,8 @@ for (const resource of ["members", "trainers", "cashiers"]) {
     "post",
     `/gyms/{gymId}/${resource}`,
     resource === "members" ? "OWNER or CASHIER" : "OWNER",
-    z.object({ login: c.loginSchema }),
-    { login: `${resource.slice(0, -1)}@example.com` },
+    z.object({ login: resource === "members" ? c.phoneSchema : c.loginSchema }),
+    { login: resource === "members" ? "+254712345678" : `${resource.slice(0, -1)}@example.com` },
   );
   add(
     "patch",
@@ -325,7 +326,7 @@ add(
   "post",
   "/admin/gyms",
   "SUPER_ADMIN",
-  s.gymSchema.extend({ ownerUserId: c.oid }),
+  s.gymSchema.extend({ ownerUserId: c.oid, ownerPermissions: ownerPermissionsSchema.optional() }),
   {
     name: "Example gym",
     slug: "example-gym",
@@ -340,7 +341,7 @@ add(
   s.gymSchema
     .omit({ currency: true })
     .partial()
-    .extend({ active: z.boolean().optional() }),
+    .extend({ active: z.boolean().optional(), ownerPermissions: ownerPermissionsSchema.optional() }),
   { active: false },
 );
 add(
@@ -435,6 +436,7 @@ for (const e of endpoints) {
           "application/json": {
             schema: z.toJSONSchema(e.body, {
               target: "openapi-3.0",
+              io: "input",
               unrepresentable: "any",
             }),
             example: e.example,
@@ -628,7 +630,7 @@ const spec = {
     title: "Multi-gym MVP API",
     version: "1.0.0",
     description:
-      "Amounts are integer minor units. UTC timestamps, exclusive membership endAt. Invitations are delivered out of band. Refresh token in HttpOnly cookie; include X-CSRF-Protection: 1 for non-browser cookie requests. Private proof uses authenticated binary reads.",
+      "Amounts are integer minor units. UTC timestamps, exclusive membership endAt. Member invitations include invitationQrCode (PNG data URL) and invitationUrl and use international phone logins. Owner permissions are controlled by admins per gym. Image uploads are optimized to WebP. Repeat check-ins return ALREADY_CHECKED_IN_TODAY (409), using the gym timezone. Refresh token in HttpOnly cookie; include X-CSRF-Protection: 1 for non-browser cookie requests. Private proof uses authenticated binary reads.",
   },
   servers: [{ url: "http://localhost:3000" }],
   components: {

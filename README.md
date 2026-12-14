@@ -88,3 +88,18 @@ Before production, connect your trusted invitation delivery channel, configure i
 ## Verification
 
 Verified after the folder refactor on Windows with Bun 1.3.14 and an isolated MongoDB 8.0.17 replica set: TypeScript checking passed; 32 tests passed with 107 assertions. OpenAPI documents 81 operations, including API discovery and two health probes; the Postman collection covers the versioned API. Docker Compose could not be exercised because Docker was unavailable in this environment. Private S3 and live Web Push delivery require deployment credentials and were not exercised; local proof upload/read and transactional in-app notifications were tested.
+
+
+### Member invitations, media and owner permissions
+
+New member registrations and invitations use international phone numbers such as `+254712345678` as `login`. Spaces, parentheses and hyphens are normalized. Existing email accounts can still sign in, and staff invitations continue to accept email. New phone accounts also populate the contact phone field.
+
+Member invitation responses include `invitationQrCode` (PNG data URL) and `invitationUrl`. Set `MEMBER_APP_URL` to the member frontend origin (production: `https://gymm-member-frontend.vercel.app`). The QR opens `/invitation` with the single-use token and phone in the URL fragment; the member app prefills the form and removes the fragment from browser history. Invitations still expire after 72 hours and require the matching identity and password.
+
+Every image upload is decoded with Sharp, auto-oriented, resized to at most 1920 × 1920 without enlargement, stripped of metadata, and encoded as WebP at quality 78. The 5 MiB input limit and 40-million-pixel decode limit apply. Set `STORAGE_DRIVER=cloudinary` and the server-only `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`. Cloudinary assets are authenticated; existing API media authorization remains in force. Old local files remain readable when switching from local storage to Cloudinary. Existing S3 assets require retaining or migrating the original storage configuration.
+
+In the admin gym create/edit drawer, Owner permissions controls access to settings, members, staff, attendance, payments, resources, media, notifications, and reports. These switches apply to all owners of that gym and are enforced server-side, including owners with additional roles. Existing gyms default to all areas enabled. The API accepts `ownerPermissions` only on admin gym create/update endpoints. Owners see disabled navigation after reloading their gym.
+
+Attendance returns HTTP 409 / `ALREADY_CHECKED_IN_TODAY` on a repeat QR or manual check-in. The unique index makes simultaneous attempts safe. A day follows the gym's configured timezone. Already checked-in users cannot generate another attendance QR that day.
+
+Deploy the backend and changed member, owner, cashier, and admin frontends together. Configure the Cloudinary variables, `STORAGE_DRIVER`, and `MEMBER_APP_URL` in the backend hosting environment; local `.env` settings are not automatically deployed.

@@ -4,6 +4,7 @@ import { Gym } from "../model/gym.model";
 import { TrainerMemberAssignment } from "../model/trainer-member-assignment.model";
 import { assert } from "../utils/api-error";
 import { oid } from "../validators/common.validator";
+import { ownerCapability } from "../services/owner-permissions.service";
 export async function scoped(req: Request, permitted: string[]) {
   const gymId = oid.parse(req.params.gymId);
   const gym = await Gym.findOne({ _id: gymId, active: true });
@@ -18,6 +19,9 @@ export async function scoped(req: Request, permitted: string[]) {
     403,
     "GYM_ACCESS_DENIED",
   );
+  const capability = ownerCapability(req.originalUrl);
+  if (gu.roles.includes("OWNER") && capability)
+    assert(gym.ownerPermissions?.[capability] !== false, 403, "OWNER_PERMISSION_DENIED");
   req.gym = gym;
   req.membership = gu;
   return { gym, gu, gymId };

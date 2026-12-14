@@ -3,7 +3,7 @@
   "info": {
     "title": "Multi-gym MVP API",
     "version": "1.0.0",
-    "description": "Amounts are integer minor units. UTC timestamps, exclusive membership endAt. Invitations are delivered out of band. Refresh token in HttpOnly cookie; include X-CSRF-Protection: 1 for non-browser cookie requests. Private proof uses authenticated binary reads."
+    "description": "Amounts are integer minor units. UTC timestamps, exclusive membership endAt. Member invitations include invitationQrCode (PNG data URL) and invitationUrl and use international phone logins. Owner permissions are controlled by admins per gym. Image uploads are optimized to WebP. Repeat check-ins return ALREADY_CHECKED_IN_TODAY (409), using the gym timezone. Refresh token in HttpOnly cookie; include X-CSRF-Protection: 1 for non-browser cookie requests. Private proof uses authenticated binary reads."
   },
   "servers": [
     {
@@ -178,10 +178,7 @@
                     "maxLength": 1000
                   },
                   "login": {
-                    "type": "string",
-                    "maxLength": 254,
-                    "format": "email",
-                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                    "type": "string"
                   },
                   "password": {
                     "type": "string",
@@ -197,7 +194,7 @@
                 "additionalProperties": false
               },
               "example": {
-                "login": "member@example.com",
+                "login": "+254712345678",
                 "displayName": "New member",
                 "password": "ChangeMeSecure123!"
               }
@@ -247,10 +244,17 @@
                 "type": "object",
                 "properties": {
                   "login": {
-                    "type": "string",
-                    "maxLength": 254,
-                    "format": "email",
-                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 254,
+                        "format": "email",
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                      }
+                    ]
                   },
                   "password": {
                     "type": "string",
@@ -260,8 +264,7 @@
                 "required": [
                   "login",
                   "password"
-                ],
-                "additionalProperties": false
+                ]
               },
               "example": {
                 "login": "{{login}}",
@@ -395,10 +398,17 @@
                     "minLength": 32
                   },
                   "login": {
-                    "type": "string",
-                    "maxLength": 254,
-                    "format": "email",
-                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 254,
+                        "format": "email",
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                      }
+                    ]
                   },
                   "password": {
                     "type": "string",
@@ -413,8 +423,7 @@
                   "token",
                   "login",
                   "password"
-                ],
-                "additionalProperties": false
+                ]
               },
               "example": {
                 "token": "{{invitationToken}}",
@@ -858,8 +867,7 @@
                 },
                 "required": [
                   "subjectType"
-                ],
-                "additionalProperties": false
+                ]
               },
               "example": {
                 "subjectType": "MEMBER"
@@ -1039,15 +1047,13 @@
                     "required": [
                       "p256dh",
                       "auth"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "required": [
                   "endpoint",
                   "keys"
-                ],
-                "additionalProperties": false
+                ]
               },
               "example": {
                 "endpoint": "https://fcm.googleapis.com/fcm/send/REPLACE",
@@ -1739,19 +1745,15 @@
                 "type": "object",
                 "properties": {
                   "login": {
-                    "type": "string",
-                    "maxLength": 254,
-                    "format": "email",
-                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                    "type": "string"
                   }
                 },
                 "required": [
                   "login"
-                ],
-                "additionalProperties": false
+                ]
               },
               "example": {
-                "login": "member@example.com"
+                "login": "+254712345678"
               }
             }
           }
@@ -1833,8 +1835,7 @@
                 },
                 "required": [
                   "status"
-                ],
-                "additionalProperties": false
+                ]
               },
               "example": {
                 "status": "INACTIVE"
@@ -2025,16 +2026,22 @@
                 "type": "object",
                 "properties": {
                   "login": {
-                    "type": "string",
-                    "maxLength": 254,
-                    "format": "email",
-                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 254,
+                        "format": "email",
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                      }
+                    ]
                   }
                 },
                 "required": [
                   "login"
-                ],
-                "additionalProperties": false
+                ]
               },
               "example": {
                 "login": "trainer@example.com"
@@ -2119,8 +2126,7 @@
                 },
                 "required": [
                   "status"
-                ],
-                "additionalProperties": false
+                ]
               },
               "example": {
                 "status": "INACTIVE"
@@ -2253,16 +2259,22 @@
                 "type": "object",
                 "properties": {
                   "login": {
-                    "type": "string",
-                    "maxLength": 254,
-                    "format": "email",
-                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 254,
+                        "format": "email",
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                      }
+                    ]
                   }
                 },
                 "required": [
                   "login"
-                ],
-                "additionalProperties": false
+                ]
               },
               "example": {
                 "login": "cashier@example.com"
@@ -2347,8 +2359,7 @@
                 },
                 "required": [
                   "status"
-                ],
-                "additionalProperties": false
+                ]
               },
               "example": {
                 "status": "INACTIVE"
@@ -2433,8 +2444,7 @@
                   }
                 },
                 "required": [
-                  "displayName",
-                  "specialties"
+                  "displayName"
                 ],
                 "additionalProperties": false
               },
@@ -2538,8 +2548,7 @@
                       }
                     },
                     "required": [
-                      "displayName",
-                      "specialties"
+                      "displayName"
                     ],
                     "additionalProperties": false
                   },
@@ -2550,8 +2559,7 @@
                 "required": [
                   "trainerProfile",
                   "trainerVisible"
-                ],
-                "additionalProperties": false
+                ]
               },
               "example": {
                 "trainerProfile": {
@@ -2717,8 +2725,7 @@
                 },
                 "required": [
                   "trainerGymUserId"
-                ],
-                "additionalProperties": false
+                ]
               },
               "example": {
                 "trainerGymUserId": "{{trainerGymUserId}}",
@@ -2943,8 +2950,7 @@
                   }
                 },
                 "required": [
-                  "name",
-                  "status"
+                  "name"
                 ],
                 "additionalProperties": false
               },
@@ -3041,8 +3047,7 @@
                   }
                 },
                 "required": [
-                  "name",
-                  "status"
+                  "name"
                 ],
                 "additionalProperties": false
               },
@@ -3225,9 +3230,7 @@
                   "priceMinor",
                   "currency",
                   "durationUnit",
-                  "durationCount",
-                  "visibility",
-                  "active"
+                  "durationCount"
                 ],
                 "additionalProperties": false
               },
@@ -3358,9 +3361,7 @@
                   "priceMinor",
                   "currency",
                   "durationUnit",
-                  "durationCount",
-                  "visibility",
-                  "active"
+                  "durationCount"
                 ],
                 "additionalProperties": false
               },
@@ -3528,8 +3529,7 @@
                 },
                 "required": [
                   "type",
-                  "label",
-                  "active"
+                  "label"
                 ],
                 "additionalProperties": false
               },
@@ -3636,8 +3636,7 @@
                 },
                 "required": [
                   "type",
-                  "label",
-                  "active"
+                  "label"
                 ],
                 "additionalProperties": false
               },
@@ -3817,10 +3816,8 @@
                 },
                 "required": [
                   "title",
-                  "trainerGymUserIds",
                   "startsAt",
-                  "endsAt",
-                  "status"
+                  "endsAt"
                 ],
                 "additionalProperties": false
               },
@@ -3947,10 +3944,8 @@
                 },
                 "required": [
                   "title",
-                  "trainerGymUserIds",
                   "startsAt",
-                  "endsAt",
-                  "status"
+                  "endsAt"
                 ],
                 "additionalProperties": false
               },
@@ -4133,10 +4128,7 @@
                 "required": [
                   "name",
                   "priceMinor",
-                  "currency",
-                  "imageAssetIds",
-                  "visibility",
-                  "active"
+                  "currency"
                 ],
                 "additionalProperties": false
               },
@@ -4261,10 +4253,7 @@
                 "required": [
                   "name",
                   "priceMinor",
-                  "currency",
-                  "imageAssetIds",
-                  "visibility",
-                  "active"
+                  "currency"
                 ],
                 "additionalProperties": false
               },
@@ -4454,9 +4443,7 @@
                 },
                 "required": [
                   "title",
-                  "steps",
-                  "visibility",
-                  "status"
+                  "steps"
                 ],
                 "additionalProperties": false
               },
@@ -4591,9 +4578,7 @@
                 },
                 "required": [
                   "title",
-                  "steps",
-                  "visibility",
-                  "status"
+                  "steps"
                 ],
                 "additionalProperties": false
               },
@@ -4922,8 +4907,7 @@
                 },
                 "required": [
                   "reason"
-                ],
-                "additionalProperties": false
+                ]
               },
               "example": {
                 "reason": "Payment recorded in error"
@@ -5812,10 +5796,17 @@
                     "maxLength": 1000
                   },
                   "login": {
-                    "type": "string",
-                    "maxLength": 254,
-                    "format": "email",
-                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 254,
+                        "format": "email",
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                      }
+                    ]
                   },
                   "password": {
                     "type": "string",
@@ -5834,8 +5825,7 @@
                 "required": [
                   "displayName",
                   "login",
-                  "password",
-                  "platformRole"
+                  "password"
                 ],
                 "additionalProperties": false
               },
@@ -6136,6 +6126,39 @@
                   "ownerUserId": {
                     "type": "string",
                     "pattern": "^[a-f\\d]{24}$"
+                  },
+                  "ownerPermissions": {
+                    "type": "object",
+                    "properties": {
+                      "settings": {
+                        "type": "boolean"
+                      },
+                      "members": {
+                        "type": "boolean"
+                      },
+                      "staff": {
+                        "type": "boolean"
+                      },
+                      "attendance": {
+                        "type": "boolean"
+                      },
+                      "payments": {
+                        "type": "boolean"
+                      },
+                      "resources": {
+                        "type": "boolean"
+                      },
+                      "media": {
+                        "type": "boolean"
+                      },
+                      "notifications": {
+                        "type": "boolean"
+                      },
+                      "reports": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -6298,6 +6321,39 @@
                   },
                   "active": {
                     "type": "boolean"
+                  },
+                  "ownerPermissions": {
+                    "type": "object",
+                    "properties": {
+                      "settings": {
+                        "type": "boolean"
+                      },
+                      "members": {
+                        "type": "boolean"
+                      },
+                      "staff": {
+                        "type": "boolean"
+                      },
+                      "attendance": {
+                        "type": "boolean"
+                      },
+                      "payments": {
+                        "type": "boolean"
+                      },
+                      "resources": {
+                        "type": "boolean"
+                      },
+                      "media": {
+                        "type": "boolean"
+                      },
+                      "notifications": {
+                        "type": "boolean"
+                      },
+                      "reports": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 },
                 "additionalProperties": false
@@ -6375,10 +6431,8 @@
                   }
                 },
                 "required": [
-                  "userId",
-                  "active"
-                ],
-                "additionalProperties": false
+                  "userId"
+                ]
               },
               "example": {
                 "userId": "{{ownerUserId}}",

@@ -1,6 +1,7 @@
 import { beforeAll, afterAll, describe, test, expect } from "bun:test";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 process.env.NODE_ENV = "test";
+process.env.STORAGE_DRIVER = "local";
 process.env.JWT_SECRET = "integration-test-secret-longer-than-32-characters";
 let repl: MongoMemoryReplSet,
   server: any,
@@ -81,7 +82,7 @@ beforeAll(async () => {
     "admin",
   ]) {
     const u = await db.User.create({
-      login: `${name}@example.com`,
+      login: name === "member" ? "+254712345678" : name === "trainer" ? "+254712345679" : `${name}@example.com`,
       displayName: name,
       passwordHash: await Bun.password.hash(password),
       platformRole: name === "admin" ? "SUPER_ADMIN" : "USER",
@@ -250,6 +251,8 @@ describe("tenant isolation and response boundaries", () => {
       login: member.u.login,
     });
     expect(invite.status).toBe(202);
+    expect(invite.body.invitationQrCode).toStartWith("data:image/png;base64,");
+    expect(new URLSearchParams(new URL(invite.body.invitationUrl).hash.slice(1)).get("token")).toBe(invite.body.invitationToken);
     const b = {
       token: invite.body.invitationToken,
       login: member.u.login,
@@ -411,6 +414,25 @@ describe("ledger and expiry", () => {
   });
 });
 describe("attendance, proof and notifications", () => {
+  test("admin permissions block owners and cannot be changed by owners", async () => {
+    const path = `/admin/gyms/${gym._id}`;
+    expect((await request(path, "owner", "PATCH", { ownerPermissions: { members: false } })).status).toBe(403);
+    expect((await request(path, "admin", "PATCH", { ownerPermissions: { members: false } })).status).toBe(200);
+    try {
+      expect((await request(`/gyms/${gym._id}/members`, "owner")).status).toBe(403);
+      expect((await request(`/gyms/${gym._id}/members`, "owner", "POST", { login: "+254712345681" })).status).toBe(403);
+      expect((await request(`/gyms/${gym._id}/members`, "cashier")).status).toBe(200);
+      expect((await request(`/gyms/${gym._id}/profile`, "owner", "PATCH", { ownerPermissions: {members:true} })).status).toBe(400);
+    } finally {
+      await request(path, "admin", "PATCH", { ownerPermissions: { members: true } });
+    }
+  });
+  test("concurrent scans allow only one check-in per gym day", async () => {
+    const path = `/gyms/${gym._id}/attendance`;
+    const body = { subjectGymUserId: String(trainer.gu._id), subjectType: "TRAINER" };
+    const results = await Promise.all([request(path,"cashier","POST",body),request(path,"owner","POST",body)]);
+    expect(results.map(r=>r.status).sort()).toEqual([200,409]);
+  });
   test("QR checks forgery, gym, expiry and duplicate scans", async () => {
     const qr = await request(`/me/gyms/${gym._id}/qr`, "member", "POST", {
       subjectType: "MEMBER",
@@ -424,7 +446,10 @@ describe("attendance, proof and notifications", () => {
       qrToken: qr.body.token,
     });
     expect(a.status).toBe(200);
-    expect(a.body._id).toBe(b.body._id);
+    expect(b.status).toBe(409);
+    expect(b.body.error).toBe("ALREADY_CHECKED_IN_TODAY");
+    expect((await request(path, "owner", "POST", {subjectGymUserId: String(member.gu._id), subjectType: "MEMBER"})).status).toBe(409);
+    expect((await request(`/me/gyms/${gym._id}/qr`, "member", "POST", {subjectType: "MEMBER"})).status).toBe(409);
     expect(
       (await request(path, "cashier", "POST", { qrToken: qr.body.token + "x" }))
         .status,
@@ -521,12 +546,14 @@ describe("attendance, proof and notifications", () => {
       `/gyms/${gym._id}/members`,
       "cashier",
       "POST",
-      { login: "new-invite@example.com" },
+      { login: "+254712345680" },
     );
     expect(invite.status).toBe(202);
+    expect(invite.body.invitationQrCode).toStartWith("data:image/png;base64,");
+    expect(new URLSearchParams(new URL(invite.body.invitationUrl).hash.slice(1)).get("token")).toBe(invite.body.invitationToken);
     const body = {
       token: invite.body.invitationToken,
-      login: "new-invite@example.com",
+      login: "+254712345680",
       password,
       displayName: "New invite",
     };
@@ -586,7 +613,8 @@ describe("attendance, proof and notifications", () => {
     }
   });
   test("proof upload, bank payment and authorized binary read work together", async () => {
-    const png = Buffer.from("89504e470d0a1a0a0000000000000000", "hex");
+    const sharp = (await import("sharp")).default;
+    const png = await sharp({ create: { width: 20, height: 20, channels: 3, background: "red" } }).png().toBuffer();
     const upload = await fetch(
       `${base}/api/v1/gyms/${gym._id}/media?category=PROOF`,
       {
@@ -618,7 +646,8 @@ describe("attendance, proof and notifications", () => {
       { headers: { Authorization: `Bearer ${tokens.cashier}` } },
     );
     expect(read.status).toBe(200);
-    expect(Buffer.from(await read.arrayBuffer())).toEqual(png);
+    expect(read.headers.get("content-type")).toContain("image/webp");
+    expect((await (await import("sharp")).default(Buffer.from(await read.arrayBuffer())).metadata()).format).toBe("webp");
     expect(
       (
         await request(

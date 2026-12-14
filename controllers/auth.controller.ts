@@ -10,15 +10,16 @@ import { audit } from "../services/audit.service";
 import { cookie, cookieOptions, issue } from "../services/session.service";
 import { assert } from "../utils/api-error";
 import { wrap } from "../utils/async-handler";
-import { loginSchema, profileSchema } from "../validators/common.validator";
+import { loginSchema, phoneSchema, profileSchema } from "../validators/common.validator";
 import { hash, signed, token } from "../services/token.service";
 export const signup = wrap(async (req, res) => {
   const b = profileSchema
-    .extend({ login: loginSchema, password: z.string().min(12).max(128) })
+    .extend({ login: phoneSchema, password: z.string().min(12).max(128) })
     .parse(req.body);
   const { password, ...fields } = b;
   const user = await User.create({
     ...fields,
+    phone: b.login,
     passwordHash: await Bun.password.hash(password, {
       algorithm: "argon2id",
     }),
@@ -154,6 +155,7 @@ export const redeemInvitation = wrap(async (req, res) => {
         [
           {
             login: b.login,
+            ...(phoneSchema.safeParse(b.login).success ? { phone: b.login } : {}),
             displayName: b.displayName,
             passwordHash: await Bun.password.hash(b.password, {
               algorithm: "argon2id",

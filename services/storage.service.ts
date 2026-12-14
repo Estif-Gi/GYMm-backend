@@ -1,6 +1,7 @@
 import { writeFile, readFile, unlink } from "node:fs/promises";
 import { ensureDirectory } from "../utils/filesystem";
 import path from "node:path";
+import { v2 as cloudinary } from "cloudinary";
 import {
   S3Client,
   PutObjectCommand,
@@ -9,6 +10,9 @@ import {
 } from "@aws-sdk/client-s3";
 import { config } from "../config/env";
 import { assert } from "../utils/api-error";
+cloudinary.config({ cloud_name: config.CLOUDINARY_CLOUD_NAME,
+  api_key: config.CLOUDINARY_API_KEY, api_secret: config.CLOUDINARY_API_SECRET, secure: true });
+const cloudKey = (key: string) => `gym/${key.slice("cloudinary:".length)}`;
 const s3 = new S3Client({
   region: config.S3_REGION,
   endpoint: config.S3_ENDPOINT,
@@ -19,7 +23,16 @@ function file(key: string) {
   return path.resolve(config.STORAGE_ROOT, key);
 }
 export const storage = {
+  newKey(id: string) { return config.STORAGE_DRIVER === "cloudinary" ? `cloudinary:${id}` : id; },
   async put(key: string, data: Buffer, type: string) {
+    if (key.startsWith("cloudinary:")) {
+      await new Promise((resolve, reject) => {
+        cloudinary.uploader.upload_stream({ public_id: cloudKey(key), resource_type: "image",
+          type: "authenticated", format: "webp", overwrite: false },
+          (error, result) => error ? reject(error) : resolve(result)).end(data);
+      });
+      return;
+    }
     if (config.STORAGE_DRIVER === "s3")
       await s3.send(
         new PutObjectCommand({
@@ -35,6 +48,13 @@ export const storage = {
     }
   },
   async get(key: string) {
+    if (key.startsWith("cloudinary:")) {
+      const url = cloudinary.utils.private_download_url(cloudKey(key), "webp", {
+        resource_type: "image", type: "authenticated", expires_at: Math.floor(Date.now() / 1000) + 60 });
+      const response = await fetch(url);
+      assert(response.ok, 502, "MEDIA_STORAGE_UNAVAILABLE");
+      return Buffer.from(await response.arrayBuffer());
+    }
     if (config.STORAGE_DRIVER === "s3") {
       const r = await s3.send(
         new GetObjectCommand({ Bucket: config.S3_BUCKET, Key: key }),
@@ -44,6 +64,10 @@ export const storage = {
     return readFile(file(key));
   },
   async remove(key: string) {
+    if (key.startsWith("cloudinary:")) {
+      await cloudinary.uploader.destroy(cloudKey(key), { resource_type: "image", type: "authenticated", invalidate: true });
+      return;
+    }
     if (config.STORAGE_DRIVER === "s3")
       await s3.send(
         new DeleteObjectCommand({ Bucket: config.S3_BUCKET, Key: key }),

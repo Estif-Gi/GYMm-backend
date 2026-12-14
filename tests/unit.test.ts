@@ -1,10 +1,29 @@
 import { test, expect } from "bun:test";
 process.env.JWT_SECRET ??= "unit-test-secret-longer-than-32-characters";
+process.env.STORAGE_DRIVER = "local";
 const { addDuration, localDate } = await import("../utils/date");
 const { themeSchema, oid } = await import("../validators/common.validator");
 const { imageType } = await import("../services/storage.service");
 const { paymentSchema } = await import("../validators/payments.validator");
 const { userView, trainerView } = await import("../serializers/index");
+test("member phone login normalizes formatting and requires country code", async () => {
+  const { phoneSchema, loginSchema } = await import("../validators/common.validator");
+  expect(phoneSchema.parse(" +254 (712) 345-678 ")).toBe("+254712345678");
+  expect(phoneSchema.safeParse("member@example.com").success).toBe(false);
+  expect(phoneSchema.safeParse("0712345678").success).toBe(false);
+  expect(loginSchema.parse("Owner@Example.com")).toBe("owner@example.com");
+});
+test("image conversion produces bounded WebP and rejects corrupt content", async () => {
+  const sharp = (await import("sharp")).default;
+  const { optimizeImage } = await import("../services/image.service");
+  const input = await sharp({ create: { width: 2500, height: 1000, channels: 3, background: "red" } }).png().toBuffer();
+  const output = await optimizeImage(input);
+  const meta = await sharp(output).metadata();
+  expect(meta.format).toBe("webp");
+  expect(meta.width).toBe(1920);
+  expect(output.length).toBeLessThan(input.length);
+  await expect(optimizeImage(Buffer.from("89504e470d0a1a0a0000000000000000", "hex"))).rejects.toThrow();
+});
 test("calendar days preserve local time through DST", () => {
   expect(
     addDuration(

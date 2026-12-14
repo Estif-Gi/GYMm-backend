@@ -10,6 +10,7 @@ import { assert } from "../utils/api-error";
 import { wrap } from "../utils/async-handler";
 import { page } from "../utils/pagination";
 import { oid, profileSchema } from "../validators/common.validator";
+import { localDate } from "../utils/date";
 export const getProfile = wrap(async (req, res) =>
   res.json(userView(req.actor)),
 );
@@ -36,7 +37,7 @@ export const getGymBootstrap = wrap(async (req, res) => {
   const gym = await db.Gym.findById(gymId);
   assert(gu && gym, 403, "GYM_ACCESS_DENIED");
   res.json({
-    gym: gymView(gym),
+    gym: { ...gymView(gym), ...(gu.roles.includes("OWNER") ? { ownerPermissions: gym.ownerPermissions ?? {} } : {}) },
     access: gymUserView(gu),
     membership: await membershipState(gym, gu._id),
   });
@@ -74,6 +75,9 @@ export const generateAttendanceQr = wrap(async (req, res) => {
       403,
       "MEMBERSHIP_INACTIVE",
     );
+  assert(!(await db.Attendance.exists({ gymId: gym._id, subjectGymUserId: gu._id,
+    subjectType: b.subjectType, localDate: localDate(new Date(), gym.timezone) })),
+    409, "ALREADY_CHECKED_IN_TODAY");
   res.json({
     token: await signed(
       {

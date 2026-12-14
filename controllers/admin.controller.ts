@@ -17,6 +17,7 @@ import {
   profileSchema,
 } from "../validators/common.validator";
 import { gymSchema } from "../validators/gym.validator";
+import { ownerPermissionsSchema } from "../services/owner-permissions.service";
 export const listUsers = wrap(async (req, res) => {
   const p = page(req.query);
   const rows = await User.find(p.filter)
@@ -78,12 +79,13 @@ export const listPlatformGyms = wrap(async (req, res) => {
       ...gymView(g),
       active: g.active,
       published: g.published,
+      ownerPermissions: g.ownerPermissions ?? {},
     })),
     nextCursor: rows.length > p.limit ? String(rows[p.limit - 1]!._id) : null,
   });
 });
 export const provisionGym = wrap(async (req, res) => {
-  const b = gymSchema.extend({ ownerUserId: oid }).parse(req.body);
+  const b = gymSchema.extend({ ownerUserId: oid, ownerPermissions: ownerPermissionsSchema.optional() }).parse(req.body);
   const { ownerUserId, ...fields } = b;
   const gym = await transaction(async (session) => {
     assert(
@@ -115,7 +117,7 @@ export const updatePlatformGym = wrap(async (req, res) => {
   const b = gymSchema
     .omit({ currency: true })
     .partial()
-    .extend({ active: z.boolean().optional() })
+    .extend({ active: z.boolean().optional(), ownerPermissions: ownerPermissionsSchema.optional() })
     .parse(req.body);
   const g = await transaction(async (session) => {
     const gym = await Gym.findOneAndUpdate(
@@ -127,7 +129,7 @@ export const updatePlatformGym = wrap(async (req, res) => {
     await audit(req.actor._id, "GYM_UPDATED", "Gym", id, id, session);
     return gym;
   });
-  res.json({ ...gymView(g), active: g.active, published: g.published });
+  res.json({ ...gymView(g), active: g.active, published: g.published, ownerPermissions: g.ownerPermissions ?? {} });
 });
 export const assignOwner = wrap(async (req, res) => {
   const id = oid.parse(req.params.id);

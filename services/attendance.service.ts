@@ -42,21 +42,15 @@ export async function checkIn(gym: any, actor: any, input: unknown) {
   };
   try {
     return clean(
-      await Attendance.findOneAndUpdate(
-        key,
-        {
-          $setOnInsert: {
+      await Attendance.create({
             ...key,
             checkedInAt: now,
             recordedBy: actor._id,
             method,
-          },
-        },
-        { upsert: true, new: true },
-      ),
+      }),
     );
   } catch (e: any) {
-    if (e.code === 11000) return clean(await Attendance.findOne(key));
+    if (e.code === 11000) assert(false, 409, "ALREADY_CHECKED_IN_TODAY");
     throw e;
   }
 }

@@ -53,7 +53,11 @@ const env = z
       .string()
       .regex(/^[A-Z]{3}$/)
       .default("ETB"),
-    STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+    STORAGE_DRIVER: z.enum(["local", "s3", "cloudinary"]).default("local"),
+    MEMBER_APP_URL: z.string().url().default("http://localhost:4174"),
+    CLOUDINARY_CLOUD_NAME: z.string().optional(),
+    CLOUDINARY_API_KEY: z.string().optional(),
+    CLOUDINARY_API_SECRET: z.string().optional(),
     STORAGE_ROOT: z.string().default("./storage"),
     S3_BUCKET: z.string().optional(),
     S3_REGION: z.string().default("us-east-1"),
@@ -65,6 +69,9 @@ const env = z
   .parse(process.env);
 if (env.STORAGE_DRIVER === "s3" && !env.S3_BUCKET)
   throw new Error("S3_BUCKET required");
+if (env.STORAGE_DRIVER === "cloudinary" &&
+    (!env.CLOUDINARY_CLOUD_NAME || !env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET))
+  throw new Error("Cloudinary credentials required");
 if (!Intl.supportedValuesOf("timeZone").includes(env.DEFAULT_TIMEZONE))
   throw new Error("Invalid default timezone");
 export const config = {
