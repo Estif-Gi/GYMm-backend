@@ -11,7 +11,7 @@ test("member phone login normalizes formatting and requires country code", async
   expect(phoneSchema.parse(" +254 (712) 345-678 ")).toBe("+254712345678");
   expect(phoneSchema.safeParse("member@example.com").success).toBe(false);
   expect(phoneSchema.safeParse("0712345678").success).toBe(false);
-  expect(loginSchema.parse("Owner@Example.com")).toBe("owner@example.com");
+  expect(loginSchema.safeParse("Owner@Example.com").success).toBe(false);
 });
 test("image conversion produces bounded WebP and rejects corrupt content", async () => {
   const sharp = (await import("sharp")).default;
@@ -82,7 +82,7 @@ test("IDs, brand colors, amounts and unknown fields are validated", () => {
 test("public response projections exclude credentials and injected private fields", () => {
   const input = {
     _id: "id",
-    login: "a@example.com",
+    login: "+254712345678",
     displayName: "A",
     passwordHash: "secret",
     platformRole: "SUPER_ADMIN",
@@ -120,4 +120,14 @@ test("OpenAPI and Postman cover the same operations and expose cookie security",
   expect(spec.paths["/api/v1/auth/refresh"].post.security).toEqual([
     { refreshCookie: [] },
   ]);
+});
+
+test("phone migration detects missing numbers and normalized collisions", async () => {
+  const { planPhoneMigration } = await import("../services/phone-migration.service");
+  const users = [{_id:"one",login:"one@example.com",phone:"+254 (712) 345678"},{_id:"two",login:"two@example.com"}];
+  expect(planPhoneMigration(users).problems).toHaveLength(1);
+  expect(planPhoneMigration(users,{two:"+254712345678"}).problems).toHaveLength(1);
+  const valid = planPhoneMigration(users,{two:"+254712345679"});
+  expect(valid.problems).toHaveLength(0);
+  expect(valid.changes.map(c=>c.login)).toEqual(["+254712345678","+254712345679"]);
 });

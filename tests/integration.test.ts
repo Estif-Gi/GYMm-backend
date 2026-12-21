@@ -1,7 +1,12 @@
+import jsQR from "jsqr";
+import sharp from "sharp";
+delete process.env.TRAINER_APP_URL;
 import { beforeAll, afterAll, describe, test, expect } from "bun:test";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 process.env.NODE_ENV = "test";
 process.env.STORAGE_DRIVER = "local";
+process.env.MEMBER_APP_URL = "https://gymm-member-frontend.vercel.app";
+process.env.CASHIER_APP_URL = "https://gym-cashier.vercel.app";
 process.env.JWT_SECRET = "integration-test-secret-longer-than-32-characters";
 let repl: MongoMemoryReplSet,
   server: any,
@@ -25,6 +30,22 @@ let gym: any,
   bank: any;
 const tokens: Record<string, string> = {};
 const password = "IntegrationPassword123!";
+async function decodeInvitation(body: any, role: "MEMBER" | "TRAINER" | "CASHIER") {
+  expect(body.invitationToken).toBeUndefined();
+  expect(body.invitationUrl).toBeUndefined();
+  expect(body.invitationQrCode).toStartWith("data:image/png;base64,");
+  const png = Buffer.from(body.invitationQrCode.split(",")[1], "base64");
+  const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const qr = jsQR(new Uint8ClampedArray(data), info.width, info.height);
+  if (!qr) throw new Error("Unreadable invitation PNG");
+  const url = new URL(qr.data);
+  const base = { MEMBER: process.env.MEMBER_APP_URL, CASHIER: process.env.CASHIER_APP_URL, TRAINER: "gym-invite://trainer" };
+  expect(url.href.split("#")[0]).toBe(base[role] + "/invitation");
+  const fields = new URLSearchParams(url.hash.slice(1));
+  expect(fields.get("role")).toBe(role);
+  return { token: fields.get("token"), expectedRole: role, login: fields.get("login") };
+}
+
 async function request(
   path: string,
   role?: string,
@@ -50,6 +71,7 @@ async function request(
 }
 beforeAll(async () => {
   repl = await MongoMemoryReplSet.create({
+    instanceOpts: [{ launchTimeout: 60_000 }],
     replSet: { count: 1 },
     binary: { version: "8.0.17" },
   });
@@ -82,7 +104,7 @@ beforeAll(async () => {
     "admin",
   ]) {
     const u = await db.User.create({
-      login: name === "member" ? "+254712345678" : name === "trainer" ? "+254712345679" : `${name}@example.com`,
+      login: ({owner:"+254712345671",cashier:"+254712345672",trainer:"+254712345679",member:"+254712345678",unassigned:"+254712345673",admin:"+254712345674"} as Record<string,string>)[name],
       displayName: name,
       passwordHash: await Bun.password.hash(password),
       platformRole: name === "admin" ? "SUPER_ADMIN" : "USER",
@@ -149,6 +171,34 @@ const payload = () => ({
   destinationId: String(dest._id),
   amountMinor: 50000,
 });
+describe("phone-only authentication", () => {
+  test("signup normalizes phone and refuses email", async () => {
+    const rejected = await request("/auth/signup", undefined, "POST", {login:"new@example.com",displayName:"New",password});
+    expect(rejected.status).toBe(400);
+    const created = await request("/auth/signup", undefined, "POST", {login:"+254 (712) 345690",displayName:"New",password});
+    expect(created.status).toBe(201);
+    expect(created.body.user.login).toBe("+254712345690");
+    expect(created.body.user.phone).toBe("+254712345690");
+    expect((await request("/auth/login",undefined,"POST",{login:"+254 712 345690",password})).status).toBe(200);
+    expect((await request("/auth/login",undefined,"POST",{login:"admin@example.com",password})).status).toBe(400);
+    expect((await request("/auth/signup",undefined,"POST",{login:"+254712345690",displayName:"Duplicate",password})).status).toBe(409);
+  });
+  test("admin provisioning and staff invitations require phone numbers", async () => {
+    const created = await request("/admin/users","admin","POST",{login:"+254712345691",displayName:"Staff",password});
+    expect(created.status).toBe(201);
+    expect(created.body.phone).toBe("+254712345691");
+    expect((await request("/admin/users","admin","POST",{login:"staff@example.com",displayName:"Staff",password})).status).toBe(400);
+    for (const role of ["trainers","cashiers"]) {
+      expect((await request(`/gyms/${gym._id}/${role}`,"owner","POST",{login:"staff@example.com"})).status).toBe(400);
+      const invitation = await request(`/gyms/${gym._id}/${role}`,"owner","POST",{login:"+254712345691"});
+      expect(invitation.status).toBe(202);
+      const fields = await decodeInvitation(invitation.body, role === "cashiers" ? "CASHIER" : "TRAINER");
+      expect(fields.login).toBe("+254712345691");
+      expect((await request("/auth/invitations/redeem",undefined,"POST",{...fields,password,expectedRole:"MEMBER"})).status).toBe(400);
+      expect((await request("/auth/invitations/redeem",undefined,"POST",{...fields,password})).status).toBe(200);
+    }
+  });
+});
 describe("tenant isolation and response boundaries", () => {
   test("base URL and health probes respond without authentication", async () => {
     const discovery = await fetch(base + "/");
@@ -174,7 +224,7 @@ describe("tenant isolation and response boundaries", () => {
     expect(
       (
         await request(`/gyms/${gym._id}/cashiers`, "cashier", "POST", {
-          login: "evil@example.com",
+          login: "+254712345677",
         })
       ).status,
     ).toBe(403);
@@ -251,10 +301,8 @@ describe("tenant isolation and response boundaries", () => {
       login: member.u.login,
     });
     expect(invite.status).toBe(202);
-    expect(invite.body.invitationQrCode).toStartWith("data:image/png;base64,");
-    expect(new URLSearchParams(new URL(invite.body.invitationUrl).hash.slice(1)).get("token")).toBe(invite.body.invitationToken);
     const b = {
-      token: invite.body.invitationToken,
+      ...await decodeInvitation(invite.body, "MEMBER"),
       login: member.u.login,
       password,
     };
@@ -549,10 +597,8 @@ describe("attendance, proof and notifications", () => {
       { login: "+254712345680" },
     );
     expect(invite.status).toBe(202);
-    expect(invite.body.invitationQrCode).toStartWith("data:image/png;base64,");
-    expect(new URLSearchParams(new URL(invite.body.invitationUrl).hash.slice(1)).get("token")).toBe(invite.body.invitationToken);
     const body = {
-      token: invite.body.invitationToken,
+      ...await decodeInvitation(invite.body, "MEMBER"),
       login: "+254712345680",
       password,
       displayName: "New invite",
@@ -561,7 +607,7 @@ describe("attendance, proof and notifications", () => {
       (
         await request("/auth/invitations/redeem", undefined, "POST", {
           ...body,
-          login: "wrong@example.com",
+          login: "+254712345676",
         })
       ).status,
     ).toBe(400);
@@ -596,7 +642,7 @@ describe("attendance, proof and notifications", () => {
         undefined,
         "POST",
         {
-          token: invite.body.invitationToken,
+          ...await decodeInvitation(invite.body, "MEMBER"),
           login: trainer.u.login,
           password,
         },
@@ -731,7 +777,7 @@ describe("attendance, proof and notifications", () => {
   });
   test("concurrent administrator deactivations leave one active super admin", async () => {
     const second = await db.User.create({
-      login: "second-admin@example.com",
+      login: "+254712345675",
       displayName: "Second admin",
       passwordHash: await Bun.password.hash(password),
       platformRole: "SUPER_ADMIN",

@@ -22,7 +22,7 @@
     },
     {
       "key": "login",
-      "value": "admin@example.com",
+      "value": "+254712345674",
       "type": "string"
     },
     {
@@ -257,7 +257,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"token\": \"{{invitationToken}}\",\n  \"login\": \"{{login}}\",\n  \"password\": \"{{password}}\",\n  \"displayName\": \"Invited member\"\n}",
+              "raw": "{\n  \"token\": \"{{invitationToken}}\",\n  \"expectedRole\": \"MEMBER\",\n  \"login\": \"{{login}}\",\n  \"password\": \"{{password}}\",\n  \"displayName\": \"Invited member\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -874,7 +874,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));",
-                  "if (pm.response.code === 202) pm.collectionVariables.set(\"invitationToken\", pm.response.json().invitationToken);"
+                  "if (pm.response.code === 202) pm.visualizer.set('<img src=\"{{qr}}\" alt=\"Invitation QR\">', {qr: pm.response.json().invitationQrCode});"
                 ]
               }
             }
@@ -961,7 +961,7 @@
             "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"login\": \"trainer@example.com\"\n}",
+              "raw": "{\n  \"login\": \"+254712345678\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -976,7 +976,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));",
-                  "if (pm.response.code === 202) pm.collectionVariables.set(\"invitationToken\", pm.response.json().invitationToken);"
+                  "if (pm.response.code === 202) pm.visualizer.set('<img src=\"{{qr}}\" alt=\"Invitation QR\">', {qr: pm.response.json().invitationQrCode});"
                 ]
               }
             }
@@ -1063,7 +1063,7 @@
             "description": "Access: OWNER. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"login\": \"cashier@example.com\"\n}",
+              "raw": "{\n  \"login\": \"+254712345678\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1078,7 +1078,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"No server error\", () => pm.expect(pm.response.code).to.be.below(500));",
-                  "if (pm.response.code === 202) pm.collectionVariables.set(\"invitationToken\", pm.response.json().invitationToken);"
+                  "if (pm.response.code === 202) pm.visualizer.set('<img src=\"{{qr}}\" alt=\"Invitation QR\">', {qr: pm.response.json().invitationQrCode});"
                 ]
               }
             }
@@ -2384,7 +2384,7 @@
             "description": "Access: SUPER_ADMIN. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"login\": \"owner@example.com\",\n  \"displayName\": \"Gym owner\",\n  \"password\": \"ChangeMeSecure123!\",\n  \"platformRole\": \"USER\"\n}",
+              "raw": "{\n  \"login\": \"+254712345671\",\n  \"displayName\": \"Gym owner\",\n  \"password\": \"ChangeMeSecure123!\",\n  \"platformRole\": \"USER\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

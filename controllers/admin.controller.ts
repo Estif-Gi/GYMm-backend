@@ -47,6 +47,7 @@ export const createUser = wrap(async (req, res) => {
       [
         {
           ...fields,
+          phone: b.login,
           passwordHash: await Bun.password.hash(password, {
             algorithm: "argon2id",
           }),

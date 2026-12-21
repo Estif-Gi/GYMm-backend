@@ -95,6 +95,7 @@ export const redeemInvitation = wrap(async (req, res) => {
   const b = z
     .object({
       token: z.string().min(32),
+      expectedRole: z.enum(["MEMBER", "CASHIER", "TRAINER"]),
       login: loginSchema,
       password: z.string().min(12).max(128),
       displayName: z.string().min(1).max(100).optional(),
@@ -114,6 +115,7 @@ export const redeemInvitation = wrap(async (req, res) => {
       { new: true, session },
     );
     assert(invite, 400, "INVALID_INVITATION");
+    assert(invite.roles.includes(b.expectedRole), 400, "INVITATION_ROLE_MISMATCH");
     assert(
       await Gym.exists({ _id: invite.gymId, active: true }).session(session),
       403,
@@ -155,7 +157,7 @@ export const redeemInvitation = wrap(async (req, res) => {
         [
           {
             login: b.login,
-            ...(phoneSchema.safeParse(b.login).success ? { phone: b.login } : {}),
+            phone: b.login,
             displayName: b.displayName,
             passwordHash: await Bun.password.hash(b.password, {
               algorithm: "argon2id",

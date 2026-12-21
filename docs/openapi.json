@@ -3,7 +3,7 @@
   "info": {
     "title": "Multi-gym MVP API",
     "version": "1.0.0",
-    "description": "Amounts are integer minor units. UTC timestamps, exclusive membership endAt. Member invitations include invitationQrCode (PNG data URL) and invitationUrl and use international phone logins. Owner permissions are controlled by admins per gym. Image uploads are optimized to WebP. Repeat check-ins return ALREADY_CHECKED_IN_TODAY (409), using the gym timezone. Refresh token in HttpOnly cookie; include X-CSRF-Protection: 1 for non-browser cookie requests. Private proof uses authenticated binary reads."
+    "description": "Amounts are integer minor units. UTC timestamps, exclusive membership endAt. Member, trainer and cashier invitations return invitationQrCode (PNG data URL). All roles use international phone logins. Owner permissions are controlled by admins per gym. Image uploads are optimized to WebP. Repeat check-ins return ALREADY_CHECKED_IN_TODAY (409), using the gym timezone. Refresh token in HttpOnly cookie; include X-CSRF-Protection: 1 for non-browser cookie requests. Private proof uses authenticated binary reads."
   },
   "servers": [
     {
@@ -244,17 +244,7 @@
                 "type": "object",
                 "properties": {
                   "login": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "string",
-                        "maxLength": 254,
-                        "format": "email",
-                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-                      }
-                    ]
+                    "type": "string"
                   },
                   "password": {
                     "type": "string",
@@ -397,18 +387,16 @@
                     "type": "string",
                     "minLength": 32
                   },
-                  "login": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "string",
-                        "maxLength": 254,
-                        "format": "email",
-                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-                      }
+                  "expectedRole": {
+                    "type": "string",
+                    "enum": [
+                      "MEMBER",
+                      "CASHIER",
+                      "TRAINER"
                     ]
+                  },
+                  "login": {
+                    "type": "string"
                   },
                   "password": {
                     "type": "string",
@@ -421,12 +409,14 @@
                 },
                 "required": [
                   "token",
+                  "expectedRole",
                   "login",
                   "password"
                 ]
               },
               "example": {
                 "token": "{{invitationToken}}",
+                "expectedRole": "MEMBER",
                 "login": "{{login}}",
                 "password": "{{password}}",
                 "displayName": "Invited member"
@@ -2026,17 +2016,7 @@
                 "type": "object",
                 "properties": {
                   "login": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "string",
-                        "maxLength": 254,
-                        "format": "email",
-                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-                      }
-                    ]
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -2044,7 +2024,7 @@
                 ]
               },
               "example": {
-                "login": "trainer@example.com"
+                "login": "+254712345678"
               }
             }
           }
@@ -2259,17 +2239,7 @@
                 "type": "object",
                 "properties": {
                   "login": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "string",
-                        "maxLength": 254,
-                        "format": "email",
-                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-                      }
-                    ]
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -2277,7 +2247,7 @@
                 ]
               },
               "example": {
-                "login": "cashier@example.com"
+                "login": "+254712345678"
               }
             }
           }
@@ -5796,17 +5766,7 @@
                     "maxLength": 1000
                   },
                   "login": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "string",
-                        "maxLength": 254,
-                        "format": "email",
-                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-                      }
-                    ]
+                    "type": "string"
                   },
                   "password": {
                     "type": "string",
@@ -5830,7 +5790,7 @@
                 "additionalProperties": false
               },
               "example": {
-                "login": "owner@example.com",
+                "login": "+254712345671",
                 "displayName": "Gym owner",
                 "password": "ChangeMeSecure123!",
                 "platformRole": "USER"

@@ -11,7 +11,7 @@ import { hash, token } from "../services/token.service";
 import { assert } from "../utils/api-error";
 import { wrap } from "../utils/async-handler";
 import { page } from "../utils/pagination";
-import { loginSchema, phoneSchema, oid } from "../validators/common.validator";
+import { loginSchema, oid } from "../validators/common.validator";
 import * as schemas from "../validators/gym.validator";
 export function createInvitationHandler(route: string, role: string) {
   return wrap(async (req, res) => {
@@ -19,7 +19,7 @@ export function createInvitationHandler(route: string, role: string) {
       req,
       role === "MEMBER" ? ["OWNER", "CASHIER"] : ["OWNER"],
     );
-    const b = z.object({ login: role === "MEMBER" ? phoneSchema : loginSchema }).strict().parse(req.body);
+    const b = z.object({ login: loginSchema }).strict().parse(req.body);
     const raw = token();
     const invitation = await db.AccountInvitation.create({
       gymId,
@@ -36,14 +36,17 @@ export function createInvitationHandler(route: string, role: string) {
       invitation._id,
       gymId,
     );
-    const link = new URL("/invitation", config.MEMBER_APP_URL);
-    link.hash = new URLSearchParams({ token: raw, login: b.login }).toString();
+    const base = role === "TRAINER"
+      ? config.TRAINER_APP_URL ?? "gym-invite://trainer"
+      : role === "CASHIER" ? config.CASHIER_APP_URL : config.MEMBER_APP_URL;
+    const link = new URL("/invitation", base);
+    link.hash = new URLSearchParams({ token: raw, login: b.login, role }).toString();
     res.status(202).json({
-      ...(role === "MEMBER" ? { invitationUrl: link.href,
-        invitationQrCode: await QRCode.toDataURL(link.href, { width: 320, margin: 4, errorCorrectionLevel: "M" }) } : {}),
+      invitationQrCode: await QRCode.toDataURL(link.href, {
+        width: 400, margin: 4, errorCorrectionLevel: "M",
+      }),
       status: "PENDING",
       invitationId: invitation._id,
-      invitationToken: raw,
       expiresAt: invitation.expiresAt,
     });
   });

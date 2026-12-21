@@ -298,11 +298,11 @@ Create both Cash and Bank Account destinations:
   {
     "status": "PENDING",
     "invitationId": "...",
-    "invitationToken": "a3f12e8b...64charToken",
+    "invitationQrCode": "data:image/png;base64,...",
     "expiresAt": "2026-12-03T15:00:00.000Z"
   }
   ```
-  *(Copy `invitationToken` as **`CASHIER_INVITE_TOKEN`**)*.
+  *(Decode the QR locally and use its fragment token as **`CASHIER_INVITE_TOKEN`**)*.
 
 #### Step 4.2: Owner Invites a Trainer
 * **Endpoint**: `POST http://localhost:3000/api/v1/gyms/<GYM_ID>/trainers`
@@ -314,7 +314,7 @@ Create both Cash and Bank Account destinations:
   }
   ```
 * **Expected Response**: `202 Accepted`
-  *(Copy `invitationToken` as **`TRAINER_INVITE_TOKEN`**)*.
+  *(Decode the QR locally and use its fragment token as **`TRAINER_INVITE_TOKEN`**)*.
 
 #### Step 4.3: Cashier Redeems Invitation
 Cashier sets their password and displays name:
@@ -323,6 +323,7 @@ Cashier sets their password and displays name:
 * **Body**:
   ```json
   {
+    "expectedRole": "CASHIER",
     "token": "<CASHIER_INVITE_TOKEN>",
     "login": "cashier@pulsefitness.com",
     "displayName": "Kidist Tesfaye",
@@ -336,6 +337,7 @@ Cashier sets their password and displays name:
 * **Body**:
   ```json
   {
+    "expectedRole": "TRAINER",
     "token": "<TRAINER_INVITE_TOKEN>",
     "login": "trainer@pulsefitness.com",
     "displayName": "Coach Dawit",
@@ -366,13 +368,14 @@ Cashiers have permissions to invite members:
   }
   ```
 * **Expected Response**: `202 Accepted`
-  *(Copy `invitationToken` as **`MEMBER_INVITE_TOKEN`**)*.
+  *(Decode the QR locally and use its fragment token as **`MEMBER_INVITE_TOKEN`**)*.
 
 #### Step 5.2: Member Redeems Invitation
 * **Endpoint**: `POST http://localhost:3000/api/v1/auth/invitations/redeem`
 * **Body**:
   ```json
   {
+    "expectedRole": "MEMBER",
     "token": "<MEMBER_INVITE_TOKEN>",
     "login": "sara.kebede@example.com",
     "displayName": "Sara Kebede",

@@ -30,6 +30,7 @@ try {
       [
         {
           login: input.BOOTSTRAP_LOGIN,
+          phone: input.BOOTSTRAP_LOGIN,
           displayName: "Platform administrator",
           passwordHash: await Bun.password.hash(input.BOOTSTRAP_PASSWORD, {
             algorithm: "argon2id",

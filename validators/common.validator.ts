@@ -3,7 +3,7 @@ import { z } from "zod";
 export const oid = z.string().regex(/^[a-f\d]{24}$/i);
 export const phoneSchema = z.string().trim().transform(value => value.replace(/[\s()-]/g, ""))
   .pipe(z.string().regex(/^\+[1-9]\d{7,14}$/, "Use a phone number with country code, e.g. +254712345678"));
-export const loginSchema = z.union([phoneSchema, z.string().trim().toLowerCase().email().max(254)]);
+export const loginSchema = phoneSchema;
 export const roles = z.enum(["OWNER", "CASHIER", "TRAINER", "MEMBER"]);
 export const hex = z.string().regex(/^#[0-9a-f]{6}$/i);
 export const themeSchema = z

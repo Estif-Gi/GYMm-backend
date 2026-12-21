@@ -49,12 +49,14 @@ add(
   "Invitation token and matching account password",
   z.object({
     token: z.string().min(32),
+    expectedRole: z.enum(["MEMBER", "CASHIER", "TRAINER"]),
     login: c.loginSchema,
     password: z.string().min(12).max(128),
     displayName: z.string().optional(),
   }),
   {
     token: "{{invitationToken}}",
+    expectedRole: "MEMBER",
     login: "{{login}}",
     password: "{{password}}",
     displayName: "Invited member",
@@ -126,8 +128,8 @@ for (const resource of ["members", "trainers", "cashiers"]) {
     "post",
     `/gyms/{gymId}/${resource}`,
     resource === "members" ? "OWNER or CASHIER" : "OWNER",
-    z.object({ login: resource === "members" ? c.phoneSchema : c.loginSchema }),
-    { login: resource === "members" ? "+254712345678" : `${resource.slice(0, -1)}@example.com` },
+    z.object({ login: c.loginSchema }),
+    { login: "+254712345678" },
   );
   add(
     "patch",
@@ -305,7 +307,7 @@ add(
     platformRole: z.enum(["USER", "SUPER_ADMIN"]).default("USER"),
   }),
   {
-    login: "owner@example.com",
+    login: "+254712345671",
     displayName: "Gym owner",
     password: "ChangeMeSecure123!",
     platformRole: "USER",
@@ -584,7 +586,7 @@ for (const e of endpoints) {
     );
   if (e.path.match(/\/(members|trainers|cashiers)$/) && e.method === "post")
     scripts.push(
-      'if (pm.response.code === 202) pm.collectionVariables.set("invitationToken", pm.response.json().invitationToken);',
+      'if (pm.response.code === 202) pm.visualizer.set(\'<img src="{{qr}}" alt="Invitation QR">\', {qr: pm.response.json().invitationQrCode});',
     );
   for (const [suffix, variable] of [
     ["/plans", "planId"],
@@ -630,7 +632,7 @@ const spec = {
     title: "Multi-gym MVP API",
     version: "1.0.0",
     description:
-      "Amounts are integer minor units. UTC timestamps, exclusive membership endAt. Member invitations include invitationQrCode (PNG data URL) and invitationUrl and use international phone logins. Owner permissions are controlled by admins per gym. Image uploads are optimized to WebP. Repeat check-ins return ALREADY_CHECKED_IN_TODAY (409), using the gym timezone. Refresh token in HttpOnly cookie; include X-CSRF-Protection: 1 for non-browser cookie requests. Private proof uses authenticated binary reads.",
+      "Amounts are integer minor units. UTC timestamps, exclusive membership endAt. Member, trainer and cashier invitations return invitationQrCode (PNG data URL). All roles use international phone logins. Owner permissions are controlled by admins per gym. Image uploads are optimized to WebP. Repeat check-ins return ALREADY_CHECKED_IN_TODAY (409), using the gym timezone. Refresh token in HttpOnly cookie; include X-CSRF-Protection: 1 for non-browser cookie requests. Private proof uses authenticated binary reads.",
   },
   servers: [{ url: "http://localhost:3000" }],
   components: {
@@ -707,7 +709,7 @@ const collection = {
   },
   variable: Object.entries({
     baseUrl: "http://localhost:3000",
-    login: "admin@example.com",
+    login: "+254712345674",
     password: "",
     accessToken: "",
     gymId: "",
