@@ -38,7 +38,7 @@ export function createInvitationHandler(route: string, role: string) {
     );
     const base = role === "TRAINER"
       ? config.TRAINER_APP_URL ?? "gym-invite://trainer"
-      : role === "CASHIER" ? config.CASHIER_APP_URL : config.MEMBER_APP_URL;
+      : role === "CASHIER" ? "https://gym-cashier.vercel.app" : "https://gymm-member-frontend.vercel.app";
     const link = new URL("/invitation", base);
     link.hash = new URLSearchParams({ token: raw, login: b.login, role }).toString();
     res.status(202).json({
