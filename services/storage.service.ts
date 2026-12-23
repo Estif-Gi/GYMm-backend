@@ -1,3 +1,4 @@
+import { errorDetails } from "../utils/error-details";
 import { writeFile, readFile, unlink } from "node:fs/promises";
 import { ensureDirectory } from "../utils/filesystem";
 import path from "node:path";
@@ -29,7 +30,7 @@ export const storage = {
       await new Promise((resolve, reject) => {
         cloudinary.uploader.upload_stream({ public_id: cloudKey(key), resource_type: "image",
           type: "authenticated", format: "webp", overwrite: false },
-          (error, result) => error ? reject(error) : resolve(result)).end(data);
+          (error, result) => error ? reject(new Error("CLOUDINARY_UPLOAD_FAILED " + errorDetails(error, [config.CLOUDINARY_API_KEY, config.CLOUDINARY_API_SECRET]))) : resolve(result)).end(data);
       });
       return;
     }

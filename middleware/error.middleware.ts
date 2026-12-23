@@ -1,3 +1,5 @@
+import { config } from "../config/env";
+import { errorDetails } from "../utils/error-details";
 import express from "express";
 import { ZodError } from "zod";
 import { ApiError } from "../utils/api-error";
@@ -8,7 +10,7 @@ export const errorHandler = (
   _next: express.NextFunction,
 ) => {
   const errorName = err instanceof Error ? err.name : "UnknownError";
-  const errorMessage = err instanceof Error ? err.message : "Unknown error";
+  const errorMessage = errorDetails(err, [config.CLOUDINARY_API_KEY, config.CLOUDINARY_API_SECRET, process.env.JWT_SECRET, process.env.MONGODB_URI]);
   console.error(`[${req.method} ${req.path}] ${errorName}: ${errorMessage}`);
 
   if (err instanceof ZodError) {
@@ -22,11 +24,11 @@ export const errorHandler = (
     res.status(err.status).json({ error: err.code });
     return;
   }
-  if (err.code === 11000) {
+  if (err?.code === 11000) {
     res.status(409).json({ error: "DUPLICATE_OR_DAILY_LIMIT" });
     return;
   }
-  if (err.type === "entity.too.large") {
+  if (err?.type === "entity.too.large") {
     res.status(413).json({ error: "PAYLOAD_TOO_LARGE" });
     return;
   }
