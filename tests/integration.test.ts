@@ -675,6 +675,8 @@ describe("attendance, proof and notifications", () => {
     expect(upload.status).toBe(201);
     const asset = (await upload.json()) as any;
     expect(asset.storageKey).toBeUndefined();
+    const secureUrl = "https://res.cloudinary.com/test/image/authenticated/v1/gym/proof.webp";
+    await db.MediaAsset.updateOne({ _id: asset._id }, { $set: { secureUrl } });
     const payment = await request(
       `/gyms/${gym._id}/payments`,
       "cashier",
@@ -687,6 +689,8 @@ describe("attendance, proof and notifications", () => {
       { "Idempotency-Key": "bank-with-proof" },
     );
     expect(payment.status).toBe(201);
+    expect(payment.body.proofUrl).toBe(secureUrl);
+    expect((await db.Payment.findById(payment.body._id))!.proofUrl).toBe(payment.body.proofUrl);
     const read = await fetch(
       `${base}/api/v1/gyms/${gym._id}/media/${asset._id}`,
       { headers: { Authorization: `Bearer ${tokens.cashier}` } },

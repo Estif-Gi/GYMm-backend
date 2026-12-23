@@ -2,7 +2,7 @@ import { errorDetails } from "../utils/error-details";
 import { writeFile, readFile, unlink } from "node:fs/promises";
 import { ensureDirectory } from "../utils/filesystem";
 import path from "node:path";
-import { v2 as cloudinary } from "cloudinary";
+import { v2 as cloudinary, type UploadApiResponse } from "cloudinary";
 import {
   S3Client,
   PutObjectCommand,
@@ -27,12 +27,12 @@ export const storage = {
   newKey(id: string) { return config.STORAGE_DRIVER === "cloudinary" ? `cloudinary:${id}` : id; },
   async put(key: string, data: Buffer, type: string) {
     if (key.startsWith("cloudinary:")) {
-      await new Promise((resolve, reject) => {
+      const result = await new Promise<UploadApiResponse>((resolve, reject) => {
         cloudinary.uploader.upload_stream({ public_id: cloudKey(key), resource_type: "image",
           type: "authenticated", format: "webp", overwrite: false },
-          (error, result) => error ? reject(new Error("CLOUDINARY_UPLOAD_FAILED " + errorDetails(error, [config.CLOUDINARY_API_KEY, config.CLOUDINARY_API_SECRET]))) : resolve(result)).end(data);
+          (error, result) => error ? reject(new Error("CLOUDINARY_UPLOAD_FAILED " + errorDetails(error, [config.CLOUDINARY_API_KEY, config.CLOUDINARY_API_SECRET]))) : result ? resolve(result) : reject(new Error("CLOUDINARY_UPLOAD_EMPTY_RESPONSE"))).end(data);
       });
-      return;
+      return result.secure_url;
     }
     if (config.STORAGE_DRIVER === "s3")
       await s3.send(

@@ -12,6 +12,7 @@ export const Payment = model(
     receivedAt: Date,
     recordedBy: id,
     proofAssetId: optId,
+    proofUrl: String,
     externalReference: String,
     idempotencyKey: str,
     requestHash: str,

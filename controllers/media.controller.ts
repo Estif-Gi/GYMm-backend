@@ -29,12 +29,13 @@ export const uploadMedia = wrap(async (req, res) => {
   );
   const data = await optimizeImage(req.body);
   const key = storage.newKey(randomUUID());
-  await storage.put(key, data, "image/webp");
+  const secureUrl = await storage.put(key, data, "image/webp");
   try {
     const asset = await db.MediaAsset.create({
       gymId,
       category,
       storageKey: key,
+      ...(secureUrl ? { secureUrl } : {}),
       contentType: "image/webp",
       size: data.length,
       uploader: req.actor._id,

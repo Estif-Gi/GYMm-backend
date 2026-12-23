@@ -12,7 +12,8 @@
     "jobs": "bun --env-file=.env scripts/jobs.ts",
     "bootstrap": "bun --env-file=.env scripts/bootstrap.ts",
     "docs": "bun scripts/docs.ts",
-    "migrate:phones": "bun --env-file=.env scripts/migrate-phone-logins.ts"
+    "migrate:phones": "bun --env-file=.env scripts/migrate-phone-logins.ts",
+    "migrate:proof-urls": "bun --env-file=.env scripts/backfill-proof-urls.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.900.0",

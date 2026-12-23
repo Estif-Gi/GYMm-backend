@@ -5,6 +5,7 @@ export const MediaAsset = model(
     gymId: id,
     category: { type: String, enum: ["PROOF", "CATALOG", "WORKOUT"] },
     storageKey: str,
+    secureUrl: String,
     contentType: str,
     size: Number,
     uploader: id,

@@ -60,18 +60,11 @@ export async function recordPayment(
         400,
         "BANK_PROOF_REQUIRED",
       );
-      if (b.proofAssetId)
-        assert(
-          await MediaAsset.exists({
-            _id: b.proofAssetId,
-            gymId: gym._id,
-            category: "PROOF",
-            state: "READY",
-            uploader: actor._id,
-          }).session(session),
-          403,
-          "PROOF_ACCESS_DENIED",
-        );
+      const proof = b.proofAssetId ? await MediaAsset.findOne({
+        _id: b.proofAssetId, gymId: gym._id, category: "PROOF",
+        state: "READY", uploader: actor._id,
+      }).session(session) : null;
+      if (b.proofAssetId) assert(proof, 403, "PROOF_ACCESS_DENIED");
       const now = new Date();
       const last = await MembershipTerm.findOne({
         gymId: gym._id,
@@ -94,6 +87,7 @@ export async function recordPayment(
         [
           {
             ...paymentFields,
+            ...(proof?.secureUrl ? { proofUrl: proof.secureUrl } : {}),
             gymId: gym._id,
             planSnapshot: snapshot,
             destinationSnapshot: {
