@@ -25,6 +25,10 @@ const add = (
   body?: z.ZodType,
   example?: unknown,
 ) => endpoints.push({ method, path, roles, body, example });
+add("get", "/admin/gyms/{gymId}/overview", "SUPER_ADMIN; month=YYYY-MM in gym timezone");
+add("get", "/admin/gyms/{gymId}/records/{kind}", "SUPER_ADMIN; kind selects members, trainers, cashiers, owners, payments, sessions, attendance, plans, workouts, catalog, invitations, audit. Filter month, search and payment=all|paid|unpaid|covered; cursor pagination.");
+add("patch", "/admin/gyms/{gymId}/records/{kind}/{id}", "SUPER_ADMIN; audited gym access or session status change", z.object({status:z.enum(["ACTIVE","INACTIVE","DRAFT","PUBLISHED","CANCELED"])}), {status:"INACTIVE"});
+add("get", "/admin/gyms/{gymId}/proofs/{id}", "SUPER_ADMIN; authenticated private receipt image");
 const account = c.profileSchema.extend({
   login: c.loginSchema,
   password: z.string().min(12).max(128),

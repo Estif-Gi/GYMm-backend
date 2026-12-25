@@ -800,3 +800,56 @@ describe("attendance, proof and notifications", () => {
     ).toBe(1);
   });
 });
+
+ describe("admin gym detail", () => {
+  beforeAll(async () => {
+    await db.User.updateOne({_id:admin.u._id},{$set:{status:"ACTIVE",platformRole:"SUPER_ADMIN"}});
+    const login=await request("/auth/login",undefined,"POST",{login:admin.u.login,password});
+    expect(login.status).toBe(200);
+    tokens.admin=login.body.accessToken;
+  });
+  test("protects gym reports and exposes safe paginated member records", async () => {
+    const path = `/admin/gyms/${gym._id}`;
+    expect((await request(path+"/overview", "owner")).status).toBe(403);
+    expect((await request(path+"/records/members", "cashier")).status).toBe(403);
+    expect((await request(path+"/overview?month=2030-13", "admin")).status).toBe(400);
+    const result=await request(path+"/overview?month=2030-01", "admin");
+    expect(result.status).toBe(200);
+    expect(result.body.gym.id).toBe(String(gym._id));
+    expect(result.body.roles.find((r:any)=>r._id==="MEMBER").total).toBeGreaterThan(0);
+    const rows=await request(path+"/records/members?limit=1", "admin");
+    expect(rows.body.items.length).toBe(1);
+    expect(rows.body.items[0].name).toBeDefined();
+    expect(JSON.stringify(rows.body)).not.toContain("passwordHash");
+    const invalidSearch=await request(path+"/records/members?search=%5B", "admin");
+    expect(invalidSearch.status).toBe(200);
+  });
+  test("monthly report separates payments from prepaid membership coverage and excludes voids", async () => {
+    const start=(await import("luxon")).DateTime.fromISO("2030-01-01",{zone:gym.timezone});
+    const common={gymId:gym._id,memberGymUserId:member.gu._id,destinationId:dest._id,currency:gym.currency,recordedBy:owner.u._id,requestHash:"test",amountMinor:12000};
+    const paid=await db.Payment.create({...common,idempotencyKey:"admin-month-paid",receivedAt:start.toJSDate()});
+    const voided=await db.Payment.create({...common,idempotencyKey:"admin-month-void",receivedAt:start.plus({days:2}).toJSDate(),status:"VOID"});
+    const boundary=await db.Payment.create({...common,idempotencyKey:"admin-month-boundary",receivedAt:start.plus({months:1}).toJSDate()});
+    const term=await db.MembershipTerm.create({gymId:gym._id,memberGymUserId:unassigned.gu._id,planId:plan._id,sourcePaymentId:new db.mongoose.Types.ObjectId(),startAt:start.minus({months:1}).toJSDate(),endAt:start.plus({months:1}).toJSDate()});
+    try {
+      const path=`/admin/gyms/${gym._id}`;
+      const summary=await request(path+"/overview?month=2030-01","admin");
+      expect(summary.body.payments).toEqual({amountMinor:12000,count:1,paidMembers:1});
+      const paidRows=await request(path+"/records/members?month=2030-01&payment=paid","admin");
+      expect(paidRows.body.items.map((r:any)=>r._id)).toEqual([String(member.gu._id)]);
+      const covered=await request(path+"/records/members?month=2030-01&payment=covered","admin");
+      const prepaid=covered.body.items.find((r:any)=>r._id===String(unassigned.gu._id));
+      expect(prepaid.coveredThisMonth).toBe(true);expect(prepaid.paidThisMonth).toBe(false);
+      expect((await request(`/admin/gyms/${other._id}/overview?month=2030-01`,"admin")).body.payments.count).toBe(0);
+    } finally {await db.Payment.deleteMany({_id:{$in:[paid._id,voided._id,boundary._id]}});await db.MembershipTerm.deleteOne({_id:term._id});}
+  });
+  test("admin controls are tenant scoped and audited", async()=>{
+    const original=(await db.GymUser.findById(cashier.gu._id))!.status;
+    const path=`/admin/gyms/${gym._id}/records/cashiers/${cashier.gu._id}`;
+    expect((await request(path,"owner","PATCH",{status:"INACTIVE"})).status).toBe(403);
+    expect((await request(`/admin/gyms/${other._id}/records/cashiers/${cashier.gu._id}`,"admin","PATCH",{status:"INACTIVE"})).status).toBe(404);
+    try {expect((await request(path,"admin","PATCH",{status:"INACTIVE"})).status).toBe(200);
+      expect(await db.AuditEvent.exists({gymId:gym._id,actorUserId:admin.u._id,action:"ADMIN_GYM_RECORD_UPDATED",targetId:cashier.gu._id})).not.toBeNull();
+    } finally {await db.GymUser.updateOne({_id:cashier.gu._id},{$set:{status:original}});}
+  });
+ });

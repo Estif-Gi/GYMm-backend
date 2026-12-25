@@ -1,3 +1,4 @@
+import { gymOverview, gymRecords, controlGymRecord, adminProof } from "../controllers/admin-gym-detail.controller";
 import { requireSuperAdmin } from "../middleware/platform-access.middleware";
 import { Router } from "express";
 
@@ -24,3 +25,8 @@ admin.post("/gyms", provisionGym);
 admin.patch("/gyms/:id", updatePlatformGym);
 admin.put("/gyms/:id/owners", assignOwner);
 admin.get("/audit-events", listAuditEvents);
+
+admin.get("/gyms/:gymId/overview", gymOverview);
+admin.get("/gyms/:gymId/records/:kind", gymRecords);
+admin.patch("/gyms/:gymId/records/:kind/:id", controlGymRecord);
+admin.get("/gyms/:gymId/proofs/:id", adminProof);
