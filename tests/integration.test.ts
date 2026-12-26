@@ -816,6 +816,11 @@ describe("attendance, proof and notifications", () => {
     const result=await request(path+"/overview?month=2030-01", "admin");
     expect(result.status).toBe(200);
     expect(result.body.gym.id).toBe(String(gym._id));
+    const storedOwner = await db.User.findById(owner.u._id);
+    expect(result.body.gym.lastOwnerLoginAt).toBe(storedOwner!.lastLoginAt.toISOString());
+    expect(result.body.gym.lastOwnerLoginName).toBe(storedOwner!.displayName);
+    const noOwner = await request(`/admin/gyms/${other._id}/overview`, "admin");
+    expect(noOwner.body.gym.lastOwnerLoginAt).toBeNull();
     expect(result.body.roles.find((r:any)=>r._id==="MEMBER").total).toBeGreaterThan(0);
     const rows=await request(path+"/records/members?limit=1", "admin");
     expect(rows.body.items.length).toBe(1);

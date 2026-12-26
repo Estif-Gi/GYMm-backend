@@ -1,3 +1,4 @@
+import { gymOwnerLogins } from "../services/gym-login.service";
 import { z } from "zod";
 import { transaction } from "../config/database";
 import { AuditEvent } from "../model/audit-event.model";
@@ -75,9 +76,11 @@ export const listPlatformGyms = wrap(async (req, res) => {
   const rows = await Gym.find(p.filter)
     .sort({ _id: 1 })
     .limit(p.limit + 1);
+  const ownerLogins = await gymOwnerLogins(rows.slice(0, p.limit).map(g => g._id));
   res.json({
     items: rows.slice(0, p.limit).map((g) => ({
       ...gymView(g),
+      ...(ownerLogins.get(String(g._id)) ?? { lastOwnerLoginAt: null, lastOwnerLoginName: null }),
       active: g.active,
       published: g.published,
       ownerPermissions: g.ownerPermissions ?? {},

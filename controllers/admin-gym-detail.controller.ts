@@ -1,3 +1,4 @@
+import { gymOwnerLogins } from "../services/gym-login.service";
 import { DateTime } from "luxon";
 import { z } from "zod";
 import * as db from "../model";
@@ -27,7 +28,8 @@ export const gymOverview = wrap(async (req, res) => {
     db.ExerciseSession.countDocuments({ gymId: gym._id, startsAt: { $gte: start, $lt: end } }),
     db.Attendance.countDocuments({ gymId: gym._id, checkedInAt: { $gte: start, $lt: end } }),
   ]);
-  res.json({ gym: { ...gymView(gym), active: gym.active, published: gym.published, ownerPermissions: gym.ownerPermissions ?? {} }, month, roles, payments: { amountMinor: payments[0]?.amountMinor ?? 0, count: payments[0]?.count ?? 0, paidMembers: payments[0]?.members.length ?? 0 }, coveredMembers: covered.length, sessions, visits });
+  const ownerLogin = (await gymOwnerLogins([gym._id])).get(String(gym._id)) ?? { lastOwnerLoginAt: null, lastOwnerLoginName: null };
+  res.json({ gym: { ...gymView(gym), ...ownerLogin, active: gym.active, published: gym.published, ownerPermissions: gym.ownerPermissions ?? {} }, month, roles, payments: { amountMinor: payments[0]?.amountMinor ?? 0, count: payments[0]?.count ?? 0, paidMembers: payments[0]?.members.length ?? 0 }, coveredMembers: covered.length, sessions, visits });
 });
 const kinds = z.enum(["members", "trainers", "cashiers", "owners", "payments", "sessions", "attendance", "plans", "workouts", "catalog", "invitations", "audit"]);
 export const gymRecords = wrap(async (req, res) => {
