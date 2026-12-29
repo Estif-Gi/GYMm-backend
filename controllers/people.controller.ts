@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+import { transaction } from "../config/database";
 import { z } from "zod";
 import QRCode from "qrcode";
 import { config } from "../config/env";
@@ -13,6 +15,33 @@ import { wrap } from "../utils/async-handler";
 import { page } from "../utils/pagination";
 import { loginSchema, oid } from "../validators/common.validator";
 import * as schemas from "../validators/gym.validator";
+export const registerMember = wrap(async (req, res) => {
+  const { gymId } = await scoped(req, ["OWNER", "CASHIER"]);
+  const b = z.object({ login: loginSchema, displayName: z.string().trim().min(1).max(100) }).strict().parse(req.body);
+  const result = await transaction(async session => {
+    let user = await db.User.findOne({ login: b.login }).session(session);
+    if (user) assert(user.status === "ACTIVE", 409, "ACCOUNT_INACTIVE");
+    else {
+      [user] = await db.User.create([{
+        login: b.login, phone: b.login, displayName: b.displayName,
+        loginEnabled: false,
+        passwordHash: await Bun.password.hash(token(), { algorithm: "argon2id" }),
+      }], { session });
+    }
+    const current = await db.GymUser.findOne({ gymId, userId: user!._id }).session(session);
+    assert(current?.status !== "INACTIVE", 409, "GYM_ACCESS_REACTIVATION_REQUIRED");
+    assert(!current?.roles.includes("MEMBER"), 409, "MEMBER_ALREADY_REGISTERED");
+    const member = await db.GymUser.findOneAndUpdate({ gymId, userId: user!._id }, {
+      $addToSet: { roles: "MEMBER" },
+      $set: { memberNumber: current?.memberNumber ?? randomBytes(6).toString("hex").toUpperCase() },
+      $setOnInsert: { status: "ACTIVE" },
+    }, { upsert: true, new: true, session, runValidators: true });
+    await audit(req.actor._id, "MEMBER_REGISTERED_DIRECTLY", "GymUser", member!._id, gymId, session);
+    return { ...gymUserView(member), profile: { displayName: user!.displayName, phone: user!.phone }, appAccessEnabled: user!.loginEnabled !== false };
+  });
+  res.status(201).json(result);
+});
+
 export function createInvitationHandler(route: string, role: string) {
   return wrap(async (req, res) => {
     const { gymId } = await scoped(

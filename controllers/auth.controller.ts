@@ -35,6 +35,7 @@ export const login = wrap(async (req, res) => {
   assert(
     u &&
       u.status === "ACTIVE" &&
+      u.loginEnabled !== false &&
       (await Bun.password.verify(b.password, u.passwordHash)),
     401,
     "INVALID_CREDENTIALS",
@@ -145,12 +146,14 @@ export const redeemInvitation = wrap(async (req, res) => {
     );
     user = await User.findOne({ login: b.login }).session(session);
     if (user) {
-      assert(
-        user.status === "ACTIVE" &&
-          (await Bun.password.verify(b.password, user.passwordHash)),
-        401,
-        "IDENTITY_VERIFICATION_FAILED",
-      );
+      if (user.loginEnabled === false) {
+        assert(user.status === "ACTIVE" && user.platformRole === "USER" && b.expectedRole === "MEMBER", 401, "IDENTITY_VERIFICATION_FAILED");
+        user.passwordHash = await Bun.password.hash(b.password, { algorithm: "argon2id" });
+        user.loginEnabled = true;
+        await user.save({ session });
+      } else {
+        assert(user.status === "ACTIVE" && (await Bun.password.verify(b.password, user.passwordHash)), 401, "IDENTITY_VERIFICATION_FAILED");
+      }
     } else {
       assert(b.displayName, 400, "DISPLAY_NAME_REQUIRED");
       [user] = await User.create(

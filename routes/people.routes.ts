@@ -1,6 +1,7 @@
 import { Router } from "express";
 
 import {
+  registerMember,
   createInvitationHandler,
   createDirectoryHandler,
   createAccessUpdateHandler,
@@ -10,6 +11,7 @@ import {
 } from "../controllers/people.controller";
 
 const router = Router();
+router.post("/gyms/:gymId/members/register", registerMember);
 for (const [route, role] of [
   ["members", "MEMBER"],
   ["trainers", "TRAINER"],

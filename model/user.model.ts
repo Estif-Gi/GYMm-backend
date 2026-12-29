@@ -7,6 +7,7 @@ export const User = model(
     phone: String,
     bio: String,
     passwordHash: str,
+    loginEnabled: { type: Boolean, default: true },
     status,
     platformRole: {
       type: String,

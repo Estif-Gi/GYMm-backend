@@ -29,6 +29,7 @@ add("get", "/admin/gyms/{gymId}/overview", "SUPER_ADMIN; month=YYYY-MM in gym ti
 add("get", "/admin/gyms/{gymId}/records/{kind}", "SUPER_ADMIN; kind selects members, trainers, cashiers, owners, payments, sessions, attendance, plans, workouts, catalog, invitations, audit. Filter month, search and payment=all|paid|unpaid|covered; cursor pagination.");
 add("patch", "/admin/gyms/{gymId}/records/{kind}/{id}", "SUPER_ADMIN; audited gym access or session status change", z.object({status:z.enum(["ACTIVE","INACTIVE","DRAFT","PUBLISHED","CANCELED"])}), {status:"INACTIVE"});
 add("get", "/admin/gyms/{gymId}/proofs/{id}", "SUPER_ADMIN; authenticated private receipt image");
+add("post", "/gyms/{gymId}/members/register", "OWNER or CASHIER; register a member directly without an invitation or login session", z.object({login:c.loginSchema,displayName:z.string().trim().min(1).max(100)}), {login:"+251912345678",displayName:"New member"});
 const account = c.profileSchema.extend({
   login: c.loginSchema,
   password: z.string().min(12).max(128),
