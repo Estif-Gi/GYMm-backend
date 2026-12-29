@@ -54,7 +54,7 @@ const env = z
       .regex(/^[A-Z]{3}$/)
       .default("ETB"),
     STORAGE_DRIVER: z.enum(["local", "s3", "cloudinary"]).default("local"),
-    MEMBER_APP_URL: z.string().url().default("https://gymm-member-frontend.vercel.app"),
+    MEMBER_APP_URL: z.string().url().default("https://gym-member-frontend.vercel.app"),
     TRAINER_APP_URL: z.string().url().optional(),
     CASHIER_APP_URL: z.string().url().default("https://gym-cashier.vercel.app"),
     CLOUDINARY_CLOUD_NAME: z.string().optional(),

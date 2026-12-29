@@ -5,7 +5,7 @@ import { beforeAll, afterAll, describe, test, expect } from "bun:test";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 process.env.NODE_ENV = "test";
 process.env.STORAGE_DRIVER = "local";
-process.env.MEMBER_APP_URL = "https://gymm-member-frontend.vercel.app";
+process.env.MEMBER_APP_URL = "https://gym-member-frontend.vercel.app";
 process.env.CASHIER_APP_URL = "https://gym-cashier.vercel.app";
 process.env.JWT_SECRET = "integration-test-secret-longer-than-32-characters";
 let repl: MongoMemoryReplSet,
