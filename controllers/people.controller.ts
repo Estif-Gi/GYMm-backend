@@ -9,6 +9,7 @@ import * as db from "../model/index";
 import { gymUserView, trainerView } from "../serializers/index";
 import { audit } from "../services/audit.service";
 import { membershipState } from "../services/membership.service";
+import { emitGymEvent, emitUserEvent } from "../services/realtime.service";
 import { hash, token } from "../services/token.service";
 import { assert } from "../utils/api-error";
 import { wrap } from "../utils/async-handler";
@@ -39,6 +40,7 @@ export const registerMember = wrap(async (req, res) => {
     await audit(req.actor._id, "MEMBER_REGISTERED_DIRECTLY", "GymUser", member!._id, gymId, session);
     return { ...gymUserView(member), profile: { displayName: user!.displayName, phone: user!.phone }, appAccessEnabled: user!.loginEnabled !== false };
   });
+  emitGymEvent(gymId, "member:updated", { memberGymUserId: String(result.id ?? "") }, "staff");
   res.status(201).json(result);
 });
 
@@ -142,6 +144,8 @@ export function createAccessUpdateHandler(route: string, role: string) {
       undefined,
       b,
     );
+    emitGymEvent(gymId, "member:updated", { gymUserId: String(gu._id), status: b.status }, "staff");
+    emitUserEvent(String(gu.userId), "access:updated", { gymId, status: b.status });
     res.json(gymUserView(gu));
   });
 }

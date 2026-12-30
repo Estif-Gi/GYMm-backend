@@ -11,6 +11,7 @@ import { addDuration } from "../utils/date";
 import { audit } from "./audit.service";
 import { hash } from "./token.service";
 import { clean } from "../serializers/index";
+import { emitGymEvent, emitUserEvent } from "./realtime.service";
 import { paymentSchema } from "../validators/payments.validator";
 export async function recordPayment(
   gym: any,
@@ -32,8 +33,10 @@ export async function recordPayment(
   const existing = await replay();
   if (existing) return existing;
   try {
-    return await transaction(async (session) => {
-      await subject(String(gym._id), b.memberGymUserId, "MEMBER", session);
+    let memberUserId = "";
+    const result = await transaction(async (session) => {
+      const gu = await subject(String(gym._id), b.memberGymUserId, "MEMBER", session);
+      memberUserId = String(gu.userId);
       await GymUser.updateOne(
         { _id: b.memberGymUserId, gymId: gym._id },
         { $inc: { revision: 1 } },
@@ -134,6 +137,16 @@ export async function recordPayment(
       );
       return clean(payment);
     });
+    emitGymEvent(
+      String(gym._id),
+      "payment:recorded",
+      { memberGymUserId: b.memberGymUserId, paymentId: String(result._id ?? result.id ?? "") },
+      "staff",
+    );
+    if (memberUserId) {
+      emitUserEvent(memberUserId, "membership:updated", { gymId: String(gym._id) });
+    }
+    return result;
   } catch (e: any) {
     if (e.code === 11000) {
       const p = await replay();
@@ -148,17 +161,19 @@ export async function voidPayment(
   id: string,
   reason: string,
 ) {
-  return transaction(async (session) => {
+  let memberUserId = "";
+  const result = await transaction(async (session) => {
     const p = await Payment.findOne({ _id: id, gymId: gym._id }).session(
       session,
     );
     assert(p, 404, "PAYMENT_NOT_FOUND");
     assert(p.status === "RECORDED", 409, "ALREADY_VOID");
-    await GymUser.updateOne(
+    const gu = await GymUser.findOneAndUpdate(
       { _id: p.memberGymUserId, gymId: gym._id },
       { $inc: { revision: 1 } },
       { session },
     );
+    if (gu) memberUserId = String(gu.userId);
     const term = await MembershipTerm.findOne({
       gymId: gym._id,
       sourcePaymentId: p._id,
@@ -187,4 +202,14 @@ export async function voidPayment(
     });
     return clean(p);
   });
+  emitGymEvent(
+    String(gym._id),
+    "payment:voided",
+    { paymentId: id },
+    "staff",
+  );
+  if (memberUserId) {
+    emitUserEvent(memberUserId, "membership:updated", { gymId: String(gym._id) });
+  }
+  return result;
 }

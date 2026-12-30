@@ -858,3 +858,69 @@ describe("attendance, proof and notifications", () => {
     } finally {await db.GymUser.updateOne({_id:cashier.gu._id},{$set:{status:original}});}
   });
  });
+
+
+describe("owner analytics", () => {
+  test("aggregates all records in gym-local time, zero fills, filters roles and excludes void payments", async () => {
+    const { DateTime } = await import("luxon");
+    const analyticsGym = await db.Gym.create({ name: "Analytics", slug: "analytics-test", timezone: "Africa/Addis_Ababa" });
+    await db.GymUser.create({ gymId: analyticsGym._id, userId: owner.u._id, roles: ["OWNER"] });
+    const yesterday = DateTime.now().setZone(analyticsGym.timezone).startOf("day").minus({ days: 1 });
+    const objectId = () => new db.mongoose.Types.ObjectId();
+    const person = objectId();
+    const records = Array.from({ length: 105 }, (_, i) => ({
+      gymId: analyticsGym._id, subjectGymUserId: i === 0 ? person : objectId(), subjectType: "MEMBER",
+      checkedInAt: yesterday.plus({ minutes: 30 }).toJSDate(), localDate: yesterday.toISODate(),
+      recordedBy: owner.u._id, method: "MANUAL",
+    }));
+    await db.Attendance.insertMany([...records,
+      { ...records[0], checkedInAt: yesterday.minus({ days: 1 }).plus({ hours: 23 }).toJSDate(), localDate: yesterday.minus({ days: 1 }).toISODate() },
+      { ...records[0], subjectGymUserId: objectId(), subjectType: "TRAINER", checkedInAt: yesterday.plus({ hours: 9 }).toJSDate() },
+      { ...records[0], subjectGymUserId: objectId(), checkedInAt: yesterday.minus({ days: 10 }).toJSDate(), localDate: yesterday.minus({ days: 10 }).toISODate() },
+    ]);
+    const payment = { gymId: analyticsGym._id, memberGymUserId: person, destinationId: objectId(),
+      recordedBy: owner.u._id, requestHash: "analytics-test", receivedAt: yesterday.plus({ minutes: 30 }).toJSDate(), amountMinor: 12345, currency: "ETB" };
+    await db.Payment.create([
+      { ...payment, idempotencyKey: "analytics-paid" },
+      { ...payment, idempotencyKey: "analytics-void", status: "VOID", amountMinor: 90000 },
+      { ...payment, idempotencyKey: "analytics-usd", currency: "USD", amountMinor: 500 },
+    ]);
+    const path = `/gyms/${analyticsGym._id}/reports/analytics`;
+    try {
+      const result = await request(path + "?days=7", "owner");
+      expect(result.status).toBe(200);
+      const report = result.body;
+      expect(report.daily).toHaveLength(7);
+      expect(report.hourly).toHaveLength(24);
+      expect(report.weekdays).toHaveLength(7);
+      expect(report.totalCheckIns).toBe(106);
+      expect(report.uniqueVisitors).toBe(105);
+      expect(report.hourly[0].count).toBe(105);
+      expect(report.hourly[23].count).toBe(1);
+      expect(report.daily.find((r: any) => r.date === yesterday.toISODate()).count).toBe(105);
+      expect(report.daily[0].count).toBe(0);
+      expect(report.weekdays[yesterday.weekday - 1].average).toBe(105);
+      expect(report.payments.find((r: any) => r.currency === "ETB").totalMinor).toBe(12345);
+      expect(report.payments.find((r: any) => r.currency === "USD").totalMinor).toBe(500);
+      expect(report.payments[0].daily).toHaveLength(7);
+      expect((await request(path + "?days=7&subjectType=TRAINER", "owner")).body.totalCheckIns).toBe(1);
+      expect((await request(path + "?days=7&subjectType=ALL", "owner")).body.totalCheckIns).toBe(107);
+      expect((await request(path + "?days=90", "owner")).body.totalCheckIns).toBe(107);
+      expect((await request(path + "?days=90", "owner")).body.daily).toHaveLength(90);
+      expect((await request(path + "?days=10000", "owner")).status).toBe(400);
+      expect((await request(path + "?subjectType=OWNER", "owner")).status).toBe(400);
+      expect((await request(path, "cashier")).status).toBe(403);
+      expect((await request(`/gyms/${gym._id}/reports/analytics`, "member")).status).toBe(403);
+      expect((await request(`/gyms/${other._id}/reports/analytics`, "owner")).status).toBe(403);
+      await db.Gym.updateOne({ _id: analyticsGym._id }, { $set: { "ownerPermissions.payments": false } });
+      expect((await request(path, "owner")).body.payments).toBeNull();
+      await db.Gym.updateOne({ _id: analyticsGym._id }, { $set: { "ownerPermissions.reports": false } });
+      expect((await request(path, "owner")).status).toBe(403);
+    } finally {
+      await db.Attendance.deleteMany({ gymId: analyticsGym._id });
+      await db.Payment.deleteMany({ gymId: analyticsGym._id });
+      await db.GymUser.deleteMany({ gymId: analyticsGym._id });
+      await db.Gym.deleteOne({ _id: analyticsGym._id });
+    }
+  });
+});

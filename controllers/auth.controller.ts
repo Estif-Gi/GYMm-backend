@@ -7,6 +7,7 @@ import { GymUser } from "../model/gym-user.model";
 import { Gym } from "../model/gym.model";
 import { User } from "../model/user.model";
 import { audit } from "../services/audit.service";
+import { emitGymEvent } from "../services/realtime.service";
 import { cookie, cookieOptions, issue } from "../services/session.service";
 import { assert } from "../utils/api-error";
 import { wrap } from "../utils/async-handler";
@@ -52,6 +53,7 @@ export const refresh = wrap(async (req, res) => {
   const next = token();
   let user: any;
   let sid = "";
+  let invitedGymId = "";
   await transaction(async (session) => {
     const old = await AuthSession.findOneAndUpdate(
       {
@@ -104,6 +106,7 @@ export const redeemInvitation = wrap(async (req, res) => {
     .strict()
     .parse(req.body);
   let user: any;
+  let invitedGymId = "";
   await transaction(async (session) => {
     const invite = await AccountInvitation.findOneAndUpdate(
       {
@@ -195,6 +198,7 @@ export const redeemInvitation = wrap(async (req, res) => {
       },
       { upsert: true, session },
     );
+    invitedGymId = String(invite.gymId);
     await audit(
       user._id,
       "INVITATION_REDEEMED",
@@ -204,5 +208,8 @@ export const redeemInvitation = wrap(async (req, res) => {
       session,
     );
   });
+  if (invitedGymId) {
+    emitGymEvent(invitedGymId, "member:updated", { userId: String(user._id) }, "staff");
+  }
   res.json(await issue(user, res));
 });

@@ -5,6 +5,7 @@ import { membershipState } from "./membership.service";
 import { localDate } from "../utils/date";
 import { verify } from "./token.service";
 import { clean } from "../serializers/index";
+import { emitGymEvent, emitUserEvent } from "./realtime.service";
 import { attendanceSchema } from "../validators/attendance.validator";
 export async function checkIn(gym: any, actor: any, input: unknown) {
   const b = attendanceSchema.parse(input);
@@ -41,14 +42,28 @@ export async function checkIn(gym: any, actor: any, input: unknown) {
     localDate: localDate(now, gym.timezone),
   };
   try {
-    return clean(
+    const created = clean(
       await Attendance.create({
-            ...key,
-            checkedInAt: now,
-            recordedBy: actor._id,
-            method,
+        ...key,
+        checkedInAt: now,
+        recordedBy: actor._id,
+        method,
       }),
     );
+    emitGymEvent(
+      String(gym._id),
+      "attendance:checked_in",
+      {
+        subjectGymUserId: String(gu._id),
+        subjectType: type,
+        method,
+      },
+      "staff",
+    );
+    emitUserEvent(String(gu.userId), "attendance:checked_in", {
+      gymId: String(gym._id),
+    });
+    return created;
   } catch (e: any) {
     if (e.code === 11000) assert(false, 409, "ALREADY_CHECKED_IN_TODAY");
     throw e;

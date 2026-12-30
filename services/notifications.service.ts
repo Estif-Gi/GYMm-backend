@@ -13,6 +13,7 @@ import { PushSubscription } from "../model/push-subscription.model";
 import { transaction } from "../config/database";
 import { assert } from "../utils/api-error";
 import { membershipState } from "./membership.service";
+import { emitUserEvent } from "./realtime.service";
 import { localDate } from "../utils/date";
 import { subject } from "./gym-user.service";
 import { notificationSchema } from "../validators/notifications.validator";
@@ -25,7 +26,8 @@ export async function sendMessage(
   const b = notificationSchema.parse(input);
   const trainer = !gu.roles.includes("OWNER");
   assert(!trainer || !b.memberGymUserIds, 400, "TRAINER_AUDIENCE_AUTOMATIC");
-  return transaction(async (session) => {
+  let recipientUserIds: string[] = [];
+  const result = await transaction(async (session) => {
     let members: any[];
     if (trainer) {
       const assignments = await TrainerMemberAssignment.find({
@@ -88,8 +90,13 @@ export async function sendMessage(
       })),
       { session },
     );
+    recipientUserIds = members.map((m) => String(m.userId));
     return { id: n!._id, recipientCount: members.length };
   });
+  for (const uid of recipientUserIds) {
+    emitUserEvent(uid, "notification:new", { gymId: String(gym._id) });
+  }
+  return result;
 }
 export async function expiryReminders(now = new Date()) {
   let created = 0;

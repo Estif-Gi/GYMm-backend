@@ -30,6 +30,7 @@ add("get", "/admin/gyms/{gymId}/records/{kind}", "SUPER_ADMIN; kind selects memb
 add("patch", "/admin/gyms/{gymId}/records/{kind}/{id}", "SUPER_ADMIN; audited gym access or session status change", z.object({status:z.enum(["ACTIVE","INACTIVE","DRAFT","PUBLISHED","CANCELED"])}), {status:"INACTIVE"});
 add("get", "/admin/gyms/{gymId}/proofs/{id}", "SUPER_ADMIN; authenticated private receipt image");
 add("post", "/gyms/{gymId}/members/register", "OWNER or CASHIER; register a member directly without an invitation or login session", z.object({login:c.loginSchema,displayName:z.string().trim().min(1).max(100)}), {login:"+251912345678",displayName:"New member"});
+add("get", "/gyms/{gymId}/reports/analytics", "OWNER; gym-local daily/hourly attendance and non-void payment trends. Includes today through request time. days=7|30|90 (default 30), subjectType=MEMBER|TRAINER|ALL (default MEMBER). Payment data omitted when owner payment permission is disabled.");
 const account = c.profileSchema.extend({
   login: c.loginSchema,
   password: z.string().min(12).max(128),
@@ -383,7 +384,8 @@ for (const e of endpoints) {
     !e.path.includes("/media/") &&
     e.path !== "/me" &&
     !e.path.endsWith("/{id}") &&
-    !e.path.endsWith("/reports/payments")
+    !e.path.endsWith("/reports/payments") &&
+    !e.path.endsWith("/reports/analytics")
   ) {
     query("after", { type: "string" });
     query("limit", { type: "integer", minimum: 1, maximum: 100, default: 25 });
@@ -405,6 +407,10 @@ for (const e of endpoints) {
       e.method === "delete",
       "member",
     );
+  if (e.path.endsWith("/reports/analytics")) {
+    query("days", { type: "string", enum: ["7", "30", "90"], default: "30" });
+    query("subjectType", { type: "string", enum: ["MEMBER", "TRAINER", "ALL"], default: "MEMBER" });
+  }
   if (e.path.endsWith("/reports/payments")) {
     query(
       "from",

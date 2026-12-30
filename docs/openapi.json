@@ -453,6 +453,162 @@
         }
       }
     },
+    "/api/v1/gyms/{gymId}/members/register": {
+      "post": {
+        "operationId": "post_gyms__gymId__members_register",
+        "summary": "POST /gyms/{gymId}/members/register",
+        "description": "Access: OWNER or CASHIER; register a member directly without an invitation or login session. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+        "tags": [
+          "gyms"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            },
+            "example": "507f1f77bcf86cd799439011"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "login": {
+                    "type": "string"
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "login",
+                  "displayName"
+                ]
+              },
+              "example": {
+                "login": "+251912345678",
+                "displayName": "New member"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful response"
+          },
+          "400": {
+            "description": "Validation or workflow error"
+          },
+          "401": {
+            "description": "Authentication failed"
+          },
+          "403": {
+            "description": "Role, ownership, assignment or membership denied"
+          },
+          "404": {
+            "description": "Scoped record not found"
+          },
+          "409": {
+            "description": "Uniqueness, idempotency, daily limit or dependent renewal conflict"
+          },
+          "429": {
+            "description": "Rate limited"
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/reports/analytics": {
+      "get": {
+        "operationId": "get_gyms__gymId__reports_analytics",
+        "summary": "GET /gyms/{gymId}/reports/analytics",
+        "description": "Access: OWNER; gym-local daily/hourly attendance and non-void payment trends. Includes today through request time. days=7|30|90 (default 30), subjectType=MEMBER|TRAINER|ALL (default MEMBER). Payment data omitted when owner payment permission is disabled.. All gym records are scoped to the route gym. List responses use ascending _id cursors.",
+        "tags": [
+          "gyms"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "gymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            },
+            "example": "507f1f77bcf86cd799439011"
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "7",
+                "30",
+                "90"
+              ],
+              "default": "30"
+            }
+          },
+          {
+            "name": "subjectType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MEMBER",
+                "TRAINER",
+                "ALL"
+              ],
+              "default": "MEMBER"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "400": {
+            "description": "Validation or workflow error"
+          },
+          "401": {
+            "description": "Authentication failed"
+          },
+          "403": {
+            "description": "Role, ownership, assignment or membership denied"
+          },
+          "404": {
+            "description": "Scoped record not found"
+          },
+          "409": {
+            "description": "Uniqueness, idempotency, daily limit or dependent renewal conflict"
+          },
+          "429": {
+            "description": "Rate limited"
+          }
+        }
+      }
+    },
     "/api/v1/auth/signup": {
       "post": {
         "operationId": "post_auth_signup",

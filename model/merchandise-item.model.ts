@@ -10,6 +10,7 @@ export const MerchandiseItem = model(
     priceMinor: Number,
     currency: str,
     imageAssetIds: [Schema.Types.ObjectId],
+    imageUrls: [String],
     visibility,
     active: { type: Boolean, default: true },
   },

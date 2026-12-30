@@ -1,5 +1,6 @@
 import { connect, mongoose } from "../config/database";
 import { config } from "../config/env";
+import { initRealtime } from "../services/realtime.service";
 import { app } from "./app";
 console.log("Connecting to MongoDB and initializing the database...");
 try {
@@ -22,6 +23,7 @@ const server = app.listen(config.PORT, () =>
     `Gym API listening at http://localhost:${config.PORT}; health: /health/live; API: /api/v1`,
   ),
 );
+initRealtime(server);
 server.on("error", (error: NodeJS.ErrnoException) => {
   console.error(
     error.code === "EADDRINUSE"

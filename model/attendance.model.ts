@@ -16,5 +16,6 @@ export const Attendance = model(
       { unique: true },
     ],
     [{ gymId: 1, _id: 1 }],
+    [{ gymId: 1, checkedInAt: 1 }],
   ],
 );
