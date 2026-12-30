@@ -44,7 +44,7 @@ export const uploadMedia = wrap(async (req, res) => {
     });
     res.status(201).json(clean(asset));
   } catch (e) {
-    await storage.remove(key);
+    await storage.remove(key).catch(() => {});
     throw e;
   }
 });

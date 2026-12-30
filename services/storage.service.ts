@@ -10,7 +10,7 @@ import {
   DeleteObjectCommand,
 } from "@aws-sdk/client-s3";
 import { config } from "../config/env";
-import { assert } from "../utils/api-error";
+import { ApiError, assert } from "../utils/api-error";
 cloudinary.config({ cloud_name: config.CLOUDINARY_CLOUD_NAME,
   api_key: config.CLOUDINARY_API_KEY, api_secret: config.CLOUDINARY_API_SECRET, secure: true });
 const cloudKey = (key: string) => `gym/${key.slice("cloudinary:".length)}`;
@@ -30,7 +30,17 @@ export const storage = {
       const result = await new Promise<UploadApiResponse>((resolve, reject) => {
         cloudinary.uploader.upload_stream({ public_id: cloudKey(key), resource_type: "image",
           type: "authenticated", format: "webp", overwrite: false },
-          (error, result) => error ? reject(new Error("CLOUDINARY_UPLOAD_FAILED " + errorDetails(error, [config.CLOUDINARY_API_KEY, config.CLOUDINARY_API_SECRET]))) : result ? resolve(result) : reject(new Error("CLOUDINARY_UPLOAD_EMPTY_RESPONSE"))).end(data);
+          (error, result) => {
+            if (error) {
+              console.error("CLOUDINARY_UPLOAD_FAILED", errorDetails(error, [config.CLOUDINARY_API_KEY, config.CLOUDINARY_API_SECRET]));
+              reject(new ApiError(502, "MEDIA_STORAGE_UNAVAILABLE"));
+            } else if (result) {
+              resolve(result);
+            } else {
+              console.error("CLOUDINARY_UPLOAD_EMPTY_RESPONSE");
+              reject(new ApiError(502, "MEDIA_STORAGE_UNAVAILABLE"));
+            }
+          }).end(data);
       });
       return result.secure_url;
     }
